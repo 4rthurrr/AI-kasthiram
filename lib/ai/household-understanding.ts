@@ -3,7 +3,11 @@ import {
   HouseholdExtractionResponseSchema,
   type HouseholdExtractionResponse,
 } from "@/lib/schemas/ai";
-import { createGeminiClient, getGeminiConfig, withTimeout } from "./client";
+import {
+  createGeminiClient,
+  generateContentWithFreeFallback,
+  getGeminiConfig,
+} from "./client";
 
 const HOUSEHOLD_SCHEMA = {
   type: Type.OBJECT,
@@ -140,9 +144,9 @@ export async function analyzeHouseholdRequest(input: {
     });
   }
 
-  const response = await withTimeout(
-    ai.models.generateContent({
-      model: cfg.modelId,
+  const { response, modelUsed } = await generateContentWithFreeFallback(
+    ai,
+    {
       contents: [{ role: "user", parts }],
       config: {
         systemInstruction,
@@ -151,9 +155,11 @@ export async function analyzeHouseholdRequest(input: {
         temperature: 0.1,
         maxOutputTokens: 1500,
       },
-    }),
-    cfg.timeoutMs,
-    "Gemini Multilingual Household Understanding"
+    },
+    {
+      timeoutMs: cfg.timeoutMs,
+      label: "Gemini Multilingual Household Understanding",
+    }
   );
 
   const rawText = response.text?.trim() ?? "";
@@ -167,7 +173,7 @@ export async function analyzeHouseholdRequest(input: {
       ...validated,
       suggestedHouseholdCode: input.suggestedCode,
     },
-    modelId: cfg.modelId,
+    modelId: modelUsed,
     durationMs: Math.round(performance.now() - startedAt),
     usage: {
       inputTokens: response.usageMetadata?.promptTokenCount ?? null,

@@ -10,7 +10,11 @@ import {
   type PlanningSnapshot,
   StrategyIdSchema,
 } from "@/lib/schemas/domain";
-import { createGeminiClient, getGeminiConfig, withTimeout } from "./client";
+import {
+  createGeminiClient,
+  generateContentWithFreeFallback,
+  getGeminiConfig,
+} from "./client";
 import { ALLOCATION_TOOL_DECLARATIONS, AllocationToolExecutor } from "./tools";
 
 const FinalRecommendationJsonSchema = z.object({
@@ -63,6 +67,7 @@ export async function runLiveAllocationAgent(
 
   const contents: Content[] = [{ role: "user", parts: [{ text: goalText }] }];
   let finalRawText = "";
+  let activeModelId = cfg.modelId;
 
   for (let round = 1; round <= cfg.maxToolRounds; round++) {
     const elapsed = performance.now() - startedAt;
@@ -70,10 +75,10 @@ export async function runLiveAllocationAgent(
       throw new Error(`Allocation agent timed out during round ${round}`);
     }
 
-    const remainingTimeout = Math.max(5_000, cfg.timeoutMs - elapsed);
-    const response = await withTimeout(
-      ai.models.generateContent({
-        model: cfg.modelId,
+    const remainingTimeout = Math.max(8_000, cfg.timeoutMs - elapsed);
+    const { response, modelUsed } = await generateContentWithFreeFallback(
+      ai,
+      {
         contents,
         config: {
           systemInstruction,
@@ -81,10 +86,15 @@ export async function runLiveAllocationAgent(
           temperature: 0.1,
           maxOutputTokens: 1200,
         },
-      }),
-      remainingTimeout,
-      `Gemini Allocation Agent round ${round}`
+      },
+      {
+        primaryModel: activeModelId,
+        fallbackModel: activeModelId === cfg.modelId ? cfg.fallbackModelId : null,
+        timeoutMs: remainingTimeout,
+        label: `Gemini Allocation Agent round ${round}`,
+      }
     );
+    activeModelId = modelUsed;
 
     totalInputTokens += response.usageMetadata?.promptTokenCount ?? 0;
     totalOutputTokens += response.usageMetadata?.candidatesTokenCount ?? 0;
@@ -215,7 +225,7 @@ export async function runLiveAllocationAgent(
           : [chosenSim.tradeoffDisclosure],
       unresolvedQuestions: parsedFinal?.unresolvedQuestions ?? [],
       requiresCoordinatorApproval: true,
-      modelId: cfg.modelId,
+      modelId: activeModelId,
       mode: "LIVE_GEMINI",
       toolEvents,
       totalDurationMs: Math.round(performance.now() - startedAt),

@@ -43,6 +43,7 @@ export async function GET() {
     ai: {
       liveAiConfigured: geminiCfg.apiKeyConfigured && geminiCfg.liveAiEnabled,
       modelId: geminiCfg.modelId,
+      fallbackModelId: geminiCfg.fallbackModelId,
       maxToolRounds: geminiCfg.maxToolRounds,
       publicDemoModeAvailable: true,
     },

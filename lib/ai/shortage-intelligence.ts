@@ -4,7 +4,11 @@ import {
   type MultilingualAppealResponse,
 } from "@/lib/schemas/ai";
 import type { ShortageItem } from "@/lib/allocation/engine";
-import { createGeminiClient, getGeminiConfig, withTimeout } from "./client";
+import {
+  createGeminiClient,
+  generateContentWithFreeFallback,
+  getGeminiConfig,
+} from "./client";
 
 const APPEAL_SCHEMA = {
   type: Type.OBJECT,
@@ -60,9 +64,9 @@ export async function generateMultilingualAppeal(input: {
     "4. If the verified shortage list is empty, thank donors and state that no urgent shortages currently remain.",
   ].join("\n");
 
-  const response = await withTimeout(
-    ai.models.generateContent({
-      model: cfg.modelId,
+  const { response, modelUsed } = await generateContentWithFreeFallback(
+    ai,
+    {
       contents: [
         {
           role: "user",
@@ -83,9 +87,11 @@ export async function generateMultilingualAppeal(input: {
         temperature: 0.2,
         maxOutputTokens: 1400,
       },
-    }),
-    cfg.timeoutMs,
-    "Gemini Shortage Appeal Generation"
+    },
+    {
+      timeoutMs: cfg.timeoutMs,
+      label: "Gemini Shortage Appeal Generation",
+    }
   );
 
   const rawText = response.text?.trim() ?? "";
@@ -96,13 +102,13 @@ export async function generateMultilingualAppeal(input: {
   const parsed = JSON.parse(rawText);
   const validated = MultilingualAppealResponseSchema.parse({
     ...parsed,
-    modelId: cfg.modelId,
+    modelId: modelUsed,
     mode: "LIVE_GEMINI",
   });
 
   return {
     appeal: validated,
-    modelId: cfg.modelId,
+    modelId: modelUsed,
     durationMs: Math.round(performance.now() - startedAt),
     usage: {
       inputTokens: response.usageMetadata?.promptTokenCount ?? null,
