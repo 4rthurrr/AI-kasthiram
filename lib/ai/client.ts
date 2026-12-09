@@ -12,7 +12,7 @@ export function getGeminiConfig(): GeminiRuntimeConfig {
   const apiKey = process.env.GEMINI_API_KEY?.trim() ?? "";
   const liveAiEnabled =
     (process.env.LIVE_AI_ENABLED ?? "true").toLowerCase() !== "false";
-  const modelId = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
+  const modelId = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash";
   const maxToolRounds = Math.min(
     10,
     Math.max(2, Number(process.env.AI_MAX_TOOL_ROUNDS ?? 6))

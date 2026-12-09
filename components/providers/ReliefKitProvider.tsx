@@ -141,7 +141,7 @@ export function ReliefKitProvider({ children }: { children: React.ReactNode }) {
     databaseStatus: "checking",
     databaseLatencyMs: null,
     liveAiConfigured: false,
-    modelId: "gemini-3.8-flash",
+    modelId: "gemini-3.5-flash",
   });
 
   // Isolated Demo Sandbox State
@@ -188,7 +188,7 @@ export function ReliefKitProvider({ children }: { children: React.ReactNode }) {
           databaseStatus: data.database?.status ?? "unreachable",
           databaseLatencyMs: data.database?.latencyMs ?? null,
           liveAiConfigured: Boolean(data.ai?.liveAiConfigured),
-          modelId: data.ai?.modelId ?? "gemini-3.8-flash",
+          modelId: data.ai?.modelId ?? "gemini-3.5-flash",
         });
       }
     } catch {

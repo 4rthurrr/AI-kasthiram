@@ -87,7 +87,17 @@ Executed directly against the live hosted Supabase project `reliefkit-ai` (`ztzb
 
 ---
 
-## 5. Live Gemini API Integration Verification Status
+## 5. Live Gemini API Integration Verification (`npm run test:ai-live`)
 
-- **Mocked / Deterministic Tool & Schema Tests:** **PASS** (100% verified in Section 2 above).
-- **Live Gemini API Smoke Test:** **PENDING `GEMINI_API_KEY` FROM OWNER.** No `GEMINI_API_KEY` was present in the local shell environment during autonomous build execution. All live `@google/genai` code paths (multimodal vision `responseSchema`, multilingual text/audio extraction, 7-tool bounded function calling, trilingual shortage appeals, timeout/429 error classification, and DB quota reservation) are implemented, type-checked, and ready for immediate smoke execution once the owner supplies a free-tier Google AI Studio API key.
+Executed live against the Google Gemini Developer API using **`gemini-3.5-flash`** (50 models confirmed available on the key; `gemini-3.8-flash` experienced temporary HTTP 503 high demand during probing, so `gemini-3.5-flash` was selected and pinned via `GEMINI_MODEL`).
+
+**Result: 4/4 LIVE GEMINI MODULES PASSED.**
+
+| Module | Live Model | Measured Latency | Verified Live Output |
+|---|---|---:|---|
+| **Module A — Vision Perception (`analyzeDonationImage`)** | `gemini-3.5-flash` | 16,320 ms | Read real binary PNG, honestly returned `items=0` (did not hallucinate food items on an architecture diagram), passed strict Zod validation |
+| **Module B — Multilingual Household Intel (`analyzeHouseholdRequest`)** | `gemini-3.5-flash` | 20,490 ms | Parsed native Sinhala Unicode (`lang="si"`), extracted household size `5`, `3` items, and detected `NO_COOKING_FACILITIES` (`excludedRequiresCooking=true`) |
+| **Module C — Agentic Function Calling (`runLiveAllocationAgent`)** | `gemini-3.5-flash` | 12,487 ms | Executed **8 real Gemini function calls** (`compare_allocation_strategies → get_confirmed_inventory → get_confirmed_household_requirements → get_approved_constraints → validate_allocation → get_unfulfilled_requirements → ...`) and recommended **`BALANCED_PROPORTIONAL` (`sim_balanced_proportional_v1`)** |
+| **Module D — Adaptive Shortage Appeals (`generateMultilingualAppeal`)** | `gemini-3.5-flash` | 6,284 ms | Generated verified trilingual appeals: English (325 chars), native Sinhala Unicode (266 chars), native Tamil Unicode (293 chars) grounded in the 8-bottle water shortage |
+
+*(Mocked/deterministic unit tests in Section 2 remain strictly separate from these live API integration results.)*

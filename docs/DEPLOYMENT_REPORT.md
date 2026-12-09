@@ -38,7 +38,8 @@
 - **Configured Server Environment Variables (Production, Preview, Development):**
   - `NEXT_PUBLIC_SUPABASE_URL` = `https://ztzbczstrbxvdlkhincc.supabase.co`
   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = configured (modern `sb_publishable_...` key)
-  - `GEMINI_MODEL` = `gemini-3.8-flash`
+  - `GEMINI_API_KEY` = configured as `sensitive` server-side secret (never exposed to browser)
+  - `GEMINI_MODEL` = `gemini-3.5-flash` (verified live across all 4 AI modules via `npm run test:ai-live`)
   - `LIVE_AI_ENABLED` = `true`
   - `AI_MAX_REQUESTS_PER_USER_PER_DAY` = `25`
   - `AI_MAX_REQUESTS_PER_PROJECT_PER_DAY` = `100`
@@ -46,8 +47,7 @@
   - `AI_TIMEOUT_MS` = `45000`
 - **Remaining Owner Action to Complete Live Production URL:**
   1. Authorize pushing the local Git repository (`main`) to a public GitHub repository (e.g., `4rthurrr/reliefkit-ai`) — per policy, we did not publish source code publicly without owner authorization.
-  2. Supply a free-tier Google AI Studio `GEMINI_API_KEY` (no billing linked) to add to Vercel environment variables and `.env.local` for live Gemini API execution.
-  3. Trigger the production Vercel deployment from the connected GitHub repository (or `npx vercel --prod`) and record the verified `https://reliefkit-ai.vercel.app` URL here and in `SUBMISSION.md`.
+  2. Trigger the production Vercel deployment from the connected GitHub repository (or `npx vercel --prod`) and record the verified `https://reliefkit-ai.vercel.app` URL here and in `SUBMISSION.md`.
 
 ---
 

@@ -12,6 +12,7 @@
     "test": "tsx scripts/run-tests.ts",
     "test:vitest": "vitest run",
     "test:db": "tsx scripts/run-db-integration-tests.ts",
+    "test:ai-live": "tsx scripts/test-gemini-live.ts",
     "benchmark": "tsx scripts/run-benchmark.ts",
     "validate:submission": "tsx scripts/validate-submission.ts",
     "test:e2e": "playwright test"
