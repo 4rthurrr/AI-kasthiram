@@ -5,6 +5,8 @@
 **Team:** HTTP 503  
 **Competition:** DevFest Sri Lanka 2026 — AI Kasthiram  
 **Track:** Sustainability — Disaster Resilience and Resource Efficiency  
+**Live Deployment:** https://reliefkit-ai.vercel.app  
+**Repository:** https://github.com/4rthurrr/AI-kasthiram  
 **Category:** Agentic Humanitarian Resource Allocation and Adaptive Relief Kit Assembly Platform
 
 ---

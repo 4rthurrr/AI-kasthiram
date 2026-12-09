@@ -82,9 +82,13 @@ We do not claim humanitarian inventory tracking or donation matching is globally
 
 ## Working Prototype
 
+- **Public GitHub Repository:** https://github.com/4rthurrr/AI-kasthiram
+- **Verified Live Application URL:** https://reliefkit-ai.vercel.app
+- **Demo Video URL:** *(Add YouTube/Drive link once recorded using `docs/DEMO_SCRIPT.md`)*
+
 ### What works today (20–1,000 chars)
 <!-- FIELD:what_works|min:20|max:1000 -->
-Working and verified today: All 8 integrated screens; normalized 17-table Supabase PostgreSQL database with RLS and atomic FOR UPDATE reservation RPCs (11/11 live DB concurrency, rollback, idempotency, and cross-centre RLS tests passing); pure TypeScript 4-strategy allocation engine and independent validator (15/15 unit tests + 120-scenario seeded benchmark passing with 100% conservation); live Google Gemini (gemini-3.5-flash via @google/genai) verified end-to-end across all 4 modules (4/4 live API tests passing: Vision, Sinhala extraction with no-cooking constraint, 8-call genuine function calling recommending sim_balanced_proportional_v1, and trilingual English/Sinhala/Tamil shortage appeals) guarded by atomic DB quota counters; and isolated Public Demo Mode with real local optimization, animated React Flow graph, Strategy Lab sliders, and clearly labeled recorded fixtures.
+Live and verified today at https://reliefkit-ai.vercel.app: All 8 integrated screens on Vercel Hobby (0 console errors); 17-table Supabase PostgreSQL database with RLS and atomic FOR UPDATE reservation RPCs (11/11 live DB concurrency, rollback, idempotency, and cross-centre RLS tests passing); pure TypeScript 4-strategy allocation engine and independent validator (15/15 unit tests + 120-scenario seeded benchmark passing with 100% conservation); live Google Gemini (gemini-3.5-flash via @google/genai) verified end-to-end both locally (4/4 modules: Vision, Sinhala no-cooking extraction, function calling, trilingual appeals) and in live Vercel production (10 real tool calls across 3 rounds recommending sim_balanced_proportional_v1) guarded by atomic DB quota counters; and isolated Public Demo Mode with real local optimization, animated React Flow graph, Strategy Lab sliders, and clearly labeled recorded fixtures.
 
 ---
 
