@@ -1,0 +1,158 @@
+{
+  "generatedAt": "2026-12-09T09:32:00.050Z",
+  "methodology": "Synthetic seeded benchmark (Mulberry32 PRNG, seed=20261209). 120 scenarios with 3–12 households, realistic no-cooking/infant constraints, and 0.35x–1.25x scarcity ratios. Synthetic software benchmark only — not real-world humanitarian field outcomes.",
+  "seed": 20261209,
+  "scenarioCount": 120,
+  "totalSimulationsEvaluated": 360,
+  "canonicalScenario": {
+    "waterAvailableLiters": 12,
+    "waterDemandLiters": 16,
+    "waterShortageLiters": 4,
+    "fcfsMinWaterFulfilmentPct": 33.33,
+    "balancedMinWaterFulfilmentPct": 75,
+    "totalWaterAllocatedEqual": true
+  },
+  "aggregates": {
+    "avgFcfsMinFulfilmentPct": 1.74,
+    "avgBalancedMinFulfilmentPct": 41.06,
+    "avgCompleteFocusMinFulfilmentPct": 8.41,
+    "avgFcfsCompleteKits": 3.02,
+    "avgBalancedCompleteKits": 0.3,
+    "avgCompleteFocusKits": 4.06,
+    "balancedVsFcfsMinFulfilment": {
+      "favorable": 117,
+      "equal": 3,
+      "unfavorable": 0
+    },
+    "completeFocusVsFcfsKits": {
+      "completeFocusHigher": 82,
+      "equal": 37,
+      "fcfsHigher": 1
+    },
+    "invalidAllocationCount": 0,
+    "inventoryConservationPassRatePct": 100,
+    "avgSimulationDurationMs": 0.136
+  },
+  "sampleScenarios": [
+    {
+      "scenario": "S-001",
+      "households": 3,
+      "fcfsMinPct": 0,
+      "balancedMinPct": 25,
+      "completeFocusMinPct": 20,
+      "fcfsCompleteKits": 0,
+      "balancedCompleteKits": 0,
+      "completeFocusKits": 1
+    },
+    {
+      "scenario": "S-002",
+      "households": 4,
+      "fcfsMinPct": 0,
+      "balancedMinPct": 33.33,
+      "completeFocusMinPct": 0,
+      "fcfsCompleteKits": 2,
+      "balancedCompleteKits": 1,
+      "completeFocusKits": 2
+    },
+    {
+      "scenario": "S-003",
+      "households": 11,
+      "fcfsMinPct": 0,
+      "balancedMinPct": 62.5,
+      "completeFocusMinPct": 0,
+      "fcfsCompleteKits": 5,
+      "balancedCompleteKits": 0,
+      "completeFocusKits": 8
+    },
+    {
+      "scenario": "S-004",
+      "households": 8,
+      "fcfsMinPct": 0,
+      "balancedMinPct": 37.5,
+      "completeFocusMinPct": 0,
+      "fcfsCompleteKits": 2,
+      "balancedCompleteKits": 0,
+      "completeFocusKits": 5
+    },
+    {
+      "scenario": "S-005",
+      "households": 11,
+      "fcfsMinPct": 0,
+      "balancedMinPct": 50,
+      "completeFocusMinPct": 0,
+      "fcfsCompleteKits": 5,
+      "balancedCompleteKits": 0,
+      "completeFocusKits": 7
+    },
+    {
+      "scenario": "S-006",
+      "households": 9,
+      "fcfsMinPct": 0,
+      "balancedMinPct": 42.86,
+      "completeFocusMinPct": 0,
+      "fcfsCompleteKits": 4,
+      "balancedCompleteKits": 2,
+      "completeFocusKits": 6
+    },
+    {
+      "scenario": "S-007",
+      "households": 4,
+      "fcfsMinPct": 0,
+      "balancedMinPct": 50,
+      "completeFocusMinPct": 0,
+      "fcfsCompleteKits": 2,
+      "balancedCompleteKits": 0,
+      "completeFocusKits": 2
+    },
+    {
+      "scenario": "S-008",
+      "households": 7,
+      "fcfsMinPct": 0,
+      "balancedMinPct": 42.86,
+      "completeFocusMinPct": 0,
+      "fcfsCompleteKits": 4,
+      "balancedCompleteKits": 2,
+      "completeFocusKits": 5
+    },
+    {
+      "scenario": "S-009",
+      "households": 7,
+      "fcfsMinPct": 0,
+      "balancedMinPct": 33.33,
+      "completeFocusMinPct": 0,
+      "fcfsCompleteKits": 2,
+      "balancedCompleteKits": 0,
+      "completeFocusKits": 3
+    },
+    {
+      "scenario": "S-010",
+      "households": 12,
+      "fcfsMinPct": 0,
+      "balancedMinPct": 33.33,
+      "completeFocusMinPct": 0,
+      "fcfsCompleteKits": 4,
+      "balancedCompleteKits": 0,
+      "completeFocusKits": 5
+    },
+    {
+      "scenario": "S-011",
+      "households": 5,
+      "fcfsMinPct": 0,
+      "balancedMinPct": 44.44,
+      "completeFocusMinPct": 25,
+      "fcfsCompleteKits": 1,
+      "balancedCompleteKits": 0,
+      "completeFocusKits": 2
+    },
+    {
+      "scenario": "S-012",
+      "households": 5,
+      "fcfsMinPct": 0,
+      "balancedMinPct": 28.57,
+      "completeFocusMinPct": 0,
+      "fcfsCompleteKits": 1,
+      "balancedCompleteKits": 0,
+      "completeFocusKits": 2
+    }
+  ]
+}

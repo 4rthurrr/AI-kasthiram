@@ -1,0 +1,50 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+:root {
+  --rk-navy: #0b192c;
+  --rk-navy-light: #132845;
+  --rk-teal: #0d9488;
+  --rk-teal-bright: #14b8a6;
+  --rk-surface: #f8fafc;
+  --rk-card: #ffffff;
+  --rk-border: #e2e8f0;
+  --rk-ink: #0f172a;
+  --rk-muted: #475569;
+}
+
+body {
+  background-color: var(--rk-surface);
+  color: var(--rk-ink);
+  font-family: "Inter", "Noto Sans Sinhala", "Noto Sans Tamil", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-data {
+  font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* React Flow custom refinements */
+.react-flow__node {
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+
+.react-flow__edge-path {
+  transition: stroke-width 0.25s ease, stroke 0.25s ease;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

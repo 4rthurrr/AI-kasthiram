@@ -1,0 +1,319 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  GitFork,
+  PackageCheck,
+  Printer,
+  Truck,
+  XCircle,
+} from "lucide-react";
+import { useReliefKit } from "@/components/providers/ReliefKitProvider";
+import type { ReliefKit } from "@/lib/schemas/domain";
+import { Badge, Button, Card } from "@/components/ui/primitives";
+import { formatBaseQuantity } from "@/lib/utils";
+
+export default function PackingStationPage() {
+  const { mode, user, kits, transitionKit, snapshot } = useReliefKit();
+  const [busyKitId, setBusyKitId] = useState<string | null>(null);
+  const [printKit, setPrintKit] = useState<ReliefKit | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  const isCoordinator = mode === "DEMO" || user?.role === "coordinator";
+
+  async function runAction(
+    kitId: string,
+    action: "PACK" | "DISTRIBUTE" | "CANCEL" | "TOGGLE_ITEM",
+    extra?: { kitItemId?: string; packedChecked?: boolean }
+  ) {
+    setBusyKitId(kitId);
+    setFeedback(null);
+    try {
+      const res = await transitionKit(kitId, action, extra);
+      setFeedback({ type: res.ok ? "success" : "error", text: res.message });
+    } finally {
+      setBusyKitId(null);
+    }
+  }
+
+  function handlePrintLabel(kit: ReliefKit) {
+    setPrintKit(kit);
+    setTimeout(() => window.print(), 120);
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
+        <div>
+          <Badge variant="teal">
+            <PackageCheck className="w-3.5 h-3.5" />
+            Transactional Reservation Lifecycle
+          </Badge>
+          <h1 className="text-2xl font-bold text-slate-900 mt-1">
+            Smart Packing Station
+          </h1>
+          <p className="text-sm text-slate-600">
+            Approval reserves stock · Packing confirms physical assembly ·
+            Distribution consumes reservations exactly once · Cancellation
+            releases undistributed stock.
+          </p>
+        </div>
+
+        <Link href="/allocation">
+          <Button variant="navy" size="sm">
+            <GitFork className="w-4 h-4 text-teal-300" />
+            Generate New Kits in Allocation Command
+          </Button>
+        </Link>
+      </div>
+
+      {feedback && (
+        <div
+          className={`p-3.5 rounded-xl border text-xs no-print ${
+            feedback.type === "success"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              : "bg-rose-50 border-rose-200 text-rose-900"
+          }`}
+        >
+          {feedback.text}
+        </div>
+      )}
+
+      {kits.length === 0 ? (
+        <Card className="p-12 text-center space-y-3 no-print">
+          <PackageCheck className="w-10 h-10 text-slate-300 mx-auto" />
+          <h2 className="text-base font-bold text-slate-800">
+            No Approved Relief Kits Yet
+          </h2>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
+            Go to the Agentic Allocation Command Center, review the validated
+            strategy, and click <strong>Approve & Reserve Kits</strong> to
+            generate personalized household packing slips here.
+          </p>
+          <div className="pt-2">
+            <Link href="/allocation">
+              <Button variant="primary">Open Allocation Command Center</Button>
+            </Link>
+          </div>
+        </Card>
+      ) : (
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5 no-print">
+          {kits.map((kit) => {
+            const busy = busyKitId === kit.id;
+            const statusVariant =
+              kit.status === "DISTRIBUTED"
+                ? "emerald"
+                : kit.status === "PACKED"
+                  ? "teal"
+                  : kit.status === "CANCELLED"
+                    ? "red"
+                    : "amber";
+
+            return (
+              <Card
+                key={kit.id}
+                className="p-5 flex flex-col justify-between space-y-4"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono-data text-base font-extrabold px-2.5 py-0.5 rounded bg-[#0B192C] text-white">
+                          {kit.householdCode}
+                        </span>
+                        <Badge variant={statusVariant}>{kit.status}</Badge>
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1 font-mono-data">
+                        Strategy: {kit.strategyId} · {kit.items.length} line(s)
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => handlePrintLabel(kit)}
+                      className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer"
+                      title="Print Household Packing Label"
+                    >
+                      <Printer className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Interactive Packing Checklist */}
+                  <div className="space-y-1.5">
+                    {kit.items.map((item) => (
+                      <label
+                        key={item.id}
+                        className={`flex items-center justify-between gap-2 p-2.5 rounded-lg border text-xs cursor-pointer ${
+                          item.packedChecked
+                            ? "bg-emerald-50/60 border-emerald-200 line-through text-slate-500"
+                            : "bg-slate-50/70 border-slate-200 text-slate-800"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <input
+                            type="checkbox"
+                            disabled={
+                              busy ||
+                              kit.status === "DISTRIBUTED" ||
+                              kit.status === "CANCELLED"
+                            }
+                            checked={item.packedChecked}
+                            onChange={(e) =>
+                              void runAction(kit.id, "TOGGLE_ITEM", {
+                                kitItemId: item.id,
+                                packedChecked: e.target.checked,
+                              })
+                            }
+                          />
+                          <span className="truncate font-medium">
+                            {item.productName}
+                          </span>
+                        </div>
+                        <span className="font-mono-data font-bold shrink-0">
+                          {formatBaseQuantity(
+                            item.quantity,
+                            item.packageQuantity,
+                            item.baseUnit,
+                            item.distributionUnit
+                          )}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+
+                  {/* Outstanding Shortage Reminder */}
+                  {kit.outstandingItems.length > 0 &&
+                    kit.status !== "CANCELLED" && (
+                      <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-1">
+                        <div className="font-bold flex items-center gap-1">
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          Remaining Outstanding Balance (Due on Resupply)
+                        </div>
+                        {kit.outstandingItems.map((o) => (
+                          <div key={o.productId} className="font-mono-data">
+                            • {o.productName}:{" "}
+                            {formatBaseQuantity(
+                              o.shortageQuantity,
+                              o.packageQuantity,
+                              o.baseUnit,
+                              o.distributionUnit
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                </div>
+
+                {/* State Transition Controls */}
+                <div className="pt-3 border-t border-slate-200 flex flex-wrap gap-2">
+                  {kit.status === "APPROVED" && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={busy}
+                      onClick={() => void runAction(kit.id, "PACK")}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Mark Packed
+                    </Button>
+                  )}
+
+                  {(kit.status === "APPROVED" || kit.status === "PACKED") &&
+                    isCoordinator && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="navy"
+                          disabled={busy}
+                          onClick={() => void runAction(kit.id, "DISTRIBUTE")}
+                        >
+                          <Truck className="w-3.5 h-3.5 text-teal-300" />
+                          Confirm Distributed
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => void runAction(kit.id, "CANCEL")}
+                          className="text-rose-700 border-rose-200 hover:bg-rose-50"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          Cancel & Release
+                        </Button>
+                      </>
+                    )}
+
+                  {kit.status === "DISTRIBUTED" && (
+                    <span className="text-xs font-semibold text-emerald-700 inline-flex items-center gap-1">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Reservation consumed · Audit recorded
+                    </span>
+                  )}
+
+                  {kit.status === "CANCELLED" && (
+                    <span className="text-xs font-semibold text-rose-700">
+                      Cancelled · Reserved stock released back to pool
+                    </span>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Printable Label Sheet (Visible Only During Print) */}
+      {printKit && (
+        <div className="hidden print-only p-8 border-2 border-slate-900 rounded-xl max-w-lg mx-auto space-y-4">
+          <div className="flex items-center justify-between border-b-2 border-slate-900 pb-3">
+            <div>
+              <div className="text-xs uppercase font-bold">
+                ReliefKit AI · Packing Station Label
+              </div>
+              <div className="text-2xl font-extrabold font-mono-data">
+                HOUSEHOLD: {printKit.householdCode}
+              </div>
+            </div>
+            <div className="text-right text-xs font-mono-data">
+              <div>{snapshot.centreName}</div>
+              <div>Status: {printKit.status}</div>
+            </div>
+          </div>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-400">
+                <th className="text-left py-1.5">Item</th>
+                <th className="text-right py-1.5">Quantity</th>
+                <th className="text-right py-1.5">Check</th>
+              </tr>
+            </thead>
+            <tbody>
+              {printKit.items.map((it) => (
+                <tr key={it.id} className="border-b border-slate-200">
+                  <td className="py-1.5">{it.productName}</td>
+                  <td className="py-1.5 text-right font-mono-data font-bold">
+                    {formatBaseQuantity(
+                      it.quantity,
+                      it.packageQuantity,
+                      it.baseUnit,
+                      it.distributionUnit
+                    )}
+                  </td>
+                  <td className="py-1.5 text-right font-mono-data">[ ]</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="text-[11px] text-slate-600 pt-2">
+            Anonymous ID only — verify sealed packages and expiry dates prior to
+            handover.
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
