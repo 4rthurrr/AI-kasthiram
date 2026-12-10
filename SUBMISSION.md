@@ -13,8 +13,8 @@
 ReliefKit AI
 
 ### One-Line Pitch
-<!-- FIELD:one_line_pitch|min:10|max:160 -->
-Every donation, where it matters: Gemini-powered multimodal intake, agentic tool-calling allocation, and transactional relief-kit packing for disaster stations.
+<!-- FIELD:one_line_pitch|min:10|max:140 -->
+Every donation, where it matters: Gemini multimodal intake, agentic tool-calling allocation, and transactional relief-kit packing.
 
 ### Track
 <!-- FIELD:track|min:5|max:120 -->
@@ -38,17 +38,16 @@ ReliefKit AI advances Disaster Resilience and Resource Efficiency by reducing su
 
 ### What you built (50–2,000 chars)
 <!-- FIELD:solution|min:50|max:2000 -->
-ReliefKit AI is a full-stack agentic humanitarian logistics platform built around a mobile-first flood-victim intake portal plus an 8-screen relief-station workflow with strict separation of responsibilities: Gemini understands and reasons, a pure TypeScript engine calculates and validates discrete integer allocations, Supabase PostgreSQL persists and protects stock transactionally, and volunteers approve every critical decision.
+ReliefKit AI is a full-stack agentic humanitarian logistics platform built around a mobile-first flood-victim aid portal plus an integrated relief-station workflow with strict separation of responsibilities: Gemini understands and reasons, a pure TypeScript engine calculates and validates discrete integer allocations, Supabase PostgreSQL persists and protects stock transactionally, and volunteers approve every critical decision.
 
 Core implemented modules:
-1. AI-First Family Request Portal (/request): Zero-login, mobile-first Sinhala/Tamil/English voice-note and natural-text assistant where Gemini auto-fills discrete supply needs and no-cooking constraints with zero PII, backed by an honest offline parser fallback.
-2. Mission Control Dashboard: Live inventory ledger balances, active households, kits, shortages, and DB/AI health.
-3. AI Donation Intake Studio: Smartphone/desktop photo upload (plus 1-click sample table photo) with JPEG compression, Gemini structured vision extraction with bounding boxes & uncertainty flags, and mandatory volunteer verification before idempotent stock commit.
-4. Household Needs Intelligence: Multilingual text, audio, and handwritten note extraction plus pending public intake review into anonymous codes with explicit constraint approval.
-5. Agentic Allocation Command Center: 2-zone AI Studio with interactive React Flow supply-to-household graph driven by real-time SSE streaming Gemini function calling across 7 read-only planning tools, concrete tool findings, independent invariant audit, and one-click coordinator approval.
-6. AI Strategy Lab: Side-by-side comparison of 4 strategies plus zero-quota local what-if sliders.
-7. Smart Packing Station: Interactive checklists, scannable QR kit labels, and transactional APPROVED -> PACKED -> DISTRIBUTED / CANCELLED transitions.
-8. Shortage Intelligence & Impact Transparency: Verified trilingual donor appeals, 120-scenario benchmark charts, architecture, and Responsible AI disclosures.
+1. AI-First Family Aid Portal (/request): Zero-login, mobile-first Sinhala/Tamil/English/Singlish voice-note and text assistant where Gemini auto-fills discrete supplies, flooded-kitchen constraints (skipping raw rice), and open-ended extra needs (mosquito nets, torches, blankets) with zero PII and an honest offline fallback.
+2. Donation Intake (/donations): Voice-note and freehand multilingual text primary intake plus an optional real-photo Gemini Vision tab with bounding boxes, expiry parsing, and automatic damaged-item rejection flags before idempotent stock commit.
+3. Family Requests (/households): Multilingual text, audio, and handwritten note extraction plus pending public intake review into anonymous codes with explicit constraint approval.
+4. Agentic Allocation Studio (/allocation): Interactive React Flow supply-to-household graph driven by real-time SSE streaming Gemini function calling across 7 read-only planning tools, concrete tool findings, independent invariant audit, and one-click coordinator approval.
+5. Strategy Lab (/strategy-lab): Side-by-side comparison of 4 strategies plus zero-quota local what-if sliders (< 1 ms).
+6. Smart Packing & QR Labels (/packing): Interactive checklists, scannable QR bag labels, and transactional APPROVED -> PACKED -> DISTRIBUTED / CANCELLED transitions.
+7. Shortages & About/Benchmarks (/shortages, /about): Verified trilingual donor appeals, 120-scenario benchmark charts, architecture, and Responsible AI disclosures.
 
 ### Google AI products used
 <!-- FIELD:google_ai_products|min:5|max:400 -->
@@ -56,11 +55,11 @@ Google Gemini API (@google/genai SDK, free-tier Flash models configurable via GE
 
 ### How you use Google AI (50–1,500 chars)
 <!-- FIELD:how_google_ai|min:50|max:1500 -->
-Google Gemini (@google/genai, free-tier gemini-3.8-flash primary with gemini-3.5-flash fallback) powers four server-side intelligence modules beyond basic chat:
-1. Multimodal Donation Perception: Analyzes physical donation photos via strict JSON responseSchema + Zod validation to detect items, conservative visible counts, bounding boxes, and missing expiry/uncertainty warnings.
-2. Multilingual Voice & Text Household Understanding: Powers both the public mobile /request voice-note/text assistant (protected by an atomic 30/day DB quota guard) and coordinator /households intake across Sinhala, Tamil, English, audio, and handwritten notes—auto-filling discrete quantities and explicit constraints (e.g., flooded kitchen = no raw rice) with zero PII.
-3. Streaming Agentic Allocation Brain (Genuine Function Calling): Streams real-time SSE progress across a bounded, allowlisted tool loop invoking 7 real read-only planning tools over an immutable Supabase snapshot, displaying concrete per-tool findings before recommending a validated simulation ID.
-4. Adaptive Shortage Intelligence: Drafts verified English, Sinhala, and Tamil donor appeals strictly grounded in live ledger deficits.
+Google Gemini (@google/genai, routed sequentially across active free-tier Flash & Flash-Lite pools via a 60s sliding-window RPM balancer so parallel bursts never exhaust free quotas) powers four server-side intelligence modules beyond basic chat:
+1. Multimodal Donation Intake: Processes volunteer voice notes, multilingual freehand text (Sinhala/Tamil/Singlish/English), and optional real photographs via strict JSON responseSchema + Zod validation—extracting discrete units, expiry dates, bounding boxes (photo mode), and flagging torn/damaged items for rejection.
+2. Multilingual Voice & Text Household Understanding: Powers both the public mobile /request voice/text portal (atomic 30/day DB quota guard + honest offline fallback) and /households intake across Sinhala, Tamil, Singlish, English, audio, and handwritten notes—capturing open-ended custom needs, flooded-kitchen rules, and scrubbing Sri Lankan NIC/phone PII deterministically.
+3. Streaming Agentic Allocation Brain (Genuine Function Calling): Streams real-time SSE progress across <= 4 sequential rounds invoking 7 real read-only planning tools over an immutable Supabase snapshot before recommending a validated simulation ID.
+4. Adaptive Shortage Intelligence: Drafts verified English, Sinhala, and Tamil donor appeals grounded strictly in live ledger deficits.
 
 ### Architecture (30–1,500 chars)
 <!-- FIELD:architecture|min:30|max:1500 -->
@@ -88,7 +87,7 @@ We do not claim humanitarian inventory tracking or donation matching is globally
 
 ### What works today (20–1,000 chars)
 <!-- FIELD:what_works|min:20|max:1000 -->
-Live and verified at https://reliefkit-ai.vercel.app: AI-first mobile /request portal with Sinhala/Tamil/English voice-note & text Gemini extraction (auto-filling supplies & flooded-kitchen constraints + offline fallback); 8-screen Command Center on Vercel Hobby (0 console errors) with Google OAuth 2.0 (PKCE + allowlist); 18-table Supabase PostgreSQL DB with RLS & atomic FOR UPDATE RPCs (11/11 live concurrency, rollback, idempotency, and RLS tests passing); pure TypeScript 4-strategy engine (15/15 unit tests + 120-scenario benchmark, 100% conservation); live Gemini (gemini-3.8-flash + gemini-3.5-flash fallback) verified across Vision (with 1-click sample table photo), multilingual voice/text, real-time SSE 7-tool function calling, and trilingual appeals; scannable QR packing labels; and zero-quota Public Demo Mode.
+Live and verified at https://reliefkit-ai.vercel.app: AI-first mobile /request portal with live Gemini Sinhala/Tamil/English/Singlish voice & text extraction (auto-filling supplies, flooded-kitchen rules & custom off-catalog items + PII scrubbing + offline fallback); voice/text-first /donations intake with optional real-photo Gemini Vision & auto-flagged damaged items; 18-table Supabase PostgreSQL DB with RLS & atomic FOR UPDATE RPCs (11/11 live concurrency, rollback, idempotency & RLS tests passing); pure TypeScript 4-strategy engine (17/17 unit tests + 120-scenario benchmark, 100% conservation); sequential RPM-balanced Gemini router powering live SSE 7-tool function calling & trilingual appeals; scannable QR packing labels; Google OAuth 2.0 (PKCE + allowlist); and zero-quota Public Sandbox Mode. Not yet implemented: real DMC field deployment or paid zero-data-retention AI tier.
 
 ---
 
@@ -108,4 +107,4 @@ Next steps toward field readiness: (1) Conduct co-design and governance review w
 
 ### AI development disclosure (max 1,000 chars)
 <!-- FIELD:ai_disclosure|min:20|max:1000 -->
-ReliefKit AI was architected, implemented, tested, and deployed with Google Antigravity (agentic IDE powered by Gemini) orchestrating full-stack Next.js TypeScript development, Supabase PostgreSQL schema/RLS/PL/pgSQL transactional RPC authoring via Supabase MCP, Vercel Hobby deployment via Vercel MCP, deterministic allocation algorithm engineering, 120-scenario benchmark generation, and automated unit and live database concurrency testing. All architecture decisions, free-tier zero-cost verifications, humanitarian safeguards, live database test executions, and submission reviews were verified directly against actual command outputs and official platform documentation.
+Team HTTP 503 (Shanuka Amantha, Malintha Hewage, Mano Jiy) built ReliefKit AI primarily using Google Antigravity (agent-first IDE powered by high-reasoning Gemini models) for end-to-end architecture, Next.js 15/TypeScript implementation, Supabase PostgreSQL schema/RLS/PL/pgSQL RPC authoring via Supabase MCP, Vercel Hobby deployment via Vercel MCP, deterministic allocation solver engineering, 120-scenario benchmarking, live browser QA, and demo narration synthesis (edge-tts). Initial domain research and setup referenced official Google AI Studio, Supabase, Vercel, and Sphere humanitarian documentation. All builds, 17 unit tests, 11 live DB concurrency/RLS tests, and production endpoints were independently executed and verified.

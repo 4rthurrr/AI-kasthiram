@@ -241,7 +241,7 @@ export function AboutDocsView() {
             <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
               {[
                 { step: "1. Family Request", detail: "Zero-login mobile voice/text portal (/request) in EN · SI · TA + Singlish & open-ended custom items." },
-                { step: "2. Donation Vision", detail: "Photo capture (/donations) with Gemini Vision detection, bounding boxes & missing-expiry flags." },
+                { step: "2. Donation Intake", detail: "Primary voice & freehand text intake (/donations) plus optional Photo Vision with expiry parsing & damaged-item flags." },
                 { step: "3. AI Allocation", detail: "Live streaming 7-tool Gemini Agent (/allocation) compares FCFS vs Balanced & audits every rule." },
                 { step: "4. QR Packing", detail: "Atomic PostgreSQL stock reservation (/packing), checklists & scannable ISO QR bag labels." },
                 { step: "5. Shortage Appeals", detail: "Unit-accurate unmet deficits (/shortages) power verified English, Sinhala & Tamil donor drafts." },
@@ -266,8 +266,8 @@ export function AboutDocsView() {
             {[
               {
                 icon: Camera,
-                title: "Multimodal Donation Vision",
-                desc: "Compresses physical supply photos client-side and invokes Gemini with a strict JSON responseSchema + Zod runtime validation. Extracts visible counts, bounding boxes, condition, and explicitly flags missing expiry dates instead of guessing.",
+                title: "Multimodal Donation Intake (Voice, Text & Optional Vision)",
+                desc: "Accepts volunteer voice notes, freehand multilingual text, or optional compressed table photos via Gemini strict JSON responseSchema + Zod validation. Normalizes discrete units, parses expiry dates, localizes bounding boxes in photo mode, and auto-flags torn or damaged items for rejection.",
               },
               {
                 icon: MessageSquareText,
@@ -481,29 +481,53 @@ export function AboutDocsView() {
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
               Team HTTP 503 designed and engineered ReliefKit AI end-to-end —
-              combining a mobile-first Sinhala/Tamil/English voice &amp; text
-              family intake portal with multimodal Gemini Vision, genuine
-              function-calling allocation planning, deterministic discrete-unit
-              fairness optimization, scannable QR kit labels, and transactional
-              Supabase PostgreSQL stock locking.
+              combining a zero-login Sinhala/Tamil/English/Singlish voice &amp;
+              text family aid portal with multimodal Gemini donation intake,
+              live SSE 7-tool function-calling allocation planning,
+              deterministic discrete-unit fairness optimization, scannable QR
+              kit labels, and transactional Supabase PostgreSQL stock locking.
             </p>
             <div className="space-y-2 text-xs">
               <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                <Users className="w-4 h-4 text-teal-600" />
+                Team Members
+              </div>
+              <div className="grid sm:grid-cols-3 gap-2">
+                {[
+                  { name: "Shanuka Amantha", role: "Team Lead" },
+                  { name: "Malintha Hewage", role: "Team Member" },
+                  { name: "Mano Jiy", role: "Team Member" },
+                ].map((member) => (
+                  <div
+                    key={member.name}
+                    className="p-2.5 rounded-lg bg-slate-50 border border-slate-200"
+                  >
+                    <div className="font-bold text-slate-900">{member.name}</div>
+                    <div className="text-[11px] text-slate-500">{member.role}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2 text-xs">
+              <div className="font-bold text-slate-900 flex items-center gap-1.5">
                 <Database className="w-4 h-4 text-teal-600" />
-                Technology Stack
+                Technology Stack &amp; Libraries
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   "Google Gemini (@google/genai)",
+                  "Google Antigravity IDE",
                   "Next.js 15 App Router",
-                  "React 19 + TypeScript",
-                  "Tailwind CSS",
+                  "React 19 + TypeScript 5",
+                  "Tailwind CSS 4",
                   "Supabase PostgreSQL + RLS + RPCs",
                   "Google OAuth 2.0 (PKCE)",
-                  "React Flow",
+                  "React Flow (@xyflow/react)",
                   "Recharts",
+                  "Motion",
                   "Zod",
-                  "Vercel",
+                  "QRCode",
+                  "Vercel Hobby ($0)",
                 ].map((tech) => (
                   <span
                     key={tech}
@@ -513,6 +537,17 @@ export function AboutDocsView() {
                   </span>
                 ))}
               </div>
+            </div>
+            <div className="p-3 rounded-xl bg-teal-50/50 border border-teal-200 text-xs text-slate-700 space-y-1">
+              <div className="font-bold text-teal-900">
+                Engineering &amp; AI Tooling Disclosure
+              </div>
+              <p className="leading-relaxed">
+                Built primarily using Google Antigravity (agent-first IDE with
+                Gemini models) alongside Supabase MCP, Vercel MCP, and official
+                documentation research for architecture, schema/RLS engineering,
+                automated testing, and zero-cost deployment.
+              </p>
             </div>
           </Card>
 
