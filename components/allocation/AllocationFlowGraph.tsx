@@ -286,7 +286,7 @@ export function AllocationFlowGraph({
   }, [snapshot, simulation]);
 
   return (
-    <div className="w-full h-[560px] rounded-xl border border-slate-200 bg-slate-50 overflow-hidden relative">
+    <div className="w-full max-w-full h-[400px] sm:h-[540px] rounded-xl border border-slate-200 bg-slate-50 overflow-hidden relative">
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -302,16 +302,16 @@ export function AllocationFlowGraph({
       </ReactFlow>
 
       {/* Legend Overlay */}
-      <div className="absolute bottom-3 left-14 z-10 flex flex-wrap items-center gap-3 bg-white/95 backdrop-blur px-3 py-1.5 rounded-lg border border-slate-200 text-[11px] shadow-xs">
+      <div className="absolute bottom-3 left-12 right-3 sm:right-auto z-10 flex flex-wrap items-center gap-2 sm:gap-3 bg-white/95 backdrop-blur px-2.5 py-1.5 rounded-lg border border-slate-200 text-[10px] sm:text-[11px] shadow-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
           <span className="w-3 h-0.5 bg-teal-600 inline-block" />
-          100% Fulfilled Line
+          100% Fulfilled
         </span>
         <span className="inline-flex items-center gap-1.5 font-medium text-amber-800">
           <span className="w-3 h-0.5 bg-amber-500 inline-block" />
-          Scarce Proportional Split
+          Scarce Split
         </span>
-        <span className="text-slate-400">
+        <span className="hidden sm:inline text-slate-400">
           Edges derived 100% from deterministic simulation
         </span>
       </div>

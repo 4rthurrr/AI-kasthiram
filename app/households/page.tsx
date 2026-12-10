@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   CheckCircle2,
+  Inbox,
   Languages,
   Mic,
   Plus,
@@ -15,6 +17,10 @@ import {
 } from "lucide-react";
 import { useReliefKit } from "@/components/providers/ReliefKitProvider";
 import { RECORDED_HOUSEHOLD_SAMPLES } from "@/lib/demo/fixtures";
+import {
+  PUBLIC_INBOX_STORAGE_KEY,
+  type LocalPublicSubmission,
+} from "@/lib/demo/public-inbox";
 import type { HouseholdExtractionResponse } from "@/lib/schemas/ai";
 import type { ConstraintType } from "@/lib/schemas/domain";
 import { Badge, Button, Card } from "@/components/ui/primitives";
@@ -70,10 +76,120 @@ export default function HouseholdsPage() {
   } | null>(null);
   const [reqLines, setReqLines] = useState<EditableReqLine[]>([]);
   const [constraints, setConstraints] = useState<EditableConstraint[]>([]);
+  const [incomingPublic, setIncomingPublic] = useState<LocalPublicSubmission[]>([]);
+  const [activeSubmissionId, setActiveSubmissionId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error" | "info";
     text: string;
   } | null>(null);
+
+  // Load pending flood-victim submissions from public /request portal
+  useEffect(() => {
+    async function loadInbox() {
+      if (mode === "LIVE") {
+        try {
+          const res = await fetch("/api/public-requests", { cache: "no-store" });
+          if (res.ok) {
+            const data = await res.json();
+            setIncomingPublic(data.submissions ?? []);
+            return;
+          }
+        } catch {
+          // ignore network errors
+        }
+      }
+      try {
+        const raw = window.localStorage.getItem(PUBLIC_INBOX_STORAGE_KEY);
+        const list: LocalPublicSubmission[] = raw ? JSON.parse(raw) : [];
+        setIncomingPublic(list.filter((item) => item.status === "PENDING"));
+      } catch {
+        setIncomingPublic([]);
+      }
+    }
+    void loadInbox();
+  }, [mode]);
+
+  function loadPublicSubmissionIntoEditor(sub: LocalPublicSubmission) {
+    setActiveSubmissionId(sub.id);
+    setHouseholdCode(sub.ticket_code);
+    setHouseholdSize(sub.household_size);
+    setRawText(sub.message_text || "");
+    setNotes(
+      sub.message_text
+        ? `Public mobile request (${sub.language}): ${sub.message_text}`
+        : `Public mobile request (${sub.language}) via /request portal`
+    );
+
+    const mappedReqs: EditableReqLine[] = sub.requested_items.map((it, idx) => {
+      const prod =
+        snapshot.products.find((p) => p.id === it.productId || p.sku === it.sku) ??
+        snapshot.products[0];
+      return {
+        localId: `pub-req-${Date.now()}-${idx}`,
+        productId: prod.id,
+        requestedQuantity: it.quantity,
+        distributionUnit: prod.distributionUnit,
+        compatibilityTag: prod.compatibilityTag,
+        sourceEvidence: `Submitted via public mobile portal (${sub.ticket_code})`,
+      };
+    });
+    setReqLines(mappedReqs);
+
+    const mappedConstraints: EditableConstraint[] = [];
+    if (sub.no_cooking_facilities) {
+      mappedConstraints.push({
+        localId: `pub-con-cook-${Date.now()}`,
+        constraintType: "NO_COOKING_FACILITIES",
+        label: "No cooking facilities — exclude uncooked staples",
+        excludedRequiresCooking: true,
+        requiredCompatibilityTags: [],
+        sourceEvidence: `Family selected 'Cannot cook right now' on mobile portal (${sub.ticket_code})`,
+        approved: false,
+      });
+    }
+    if (sub.needs_infant_diapers_size) {
+      const tag =
+        sub.needs_infant_diapers_size === "M" ? "diaper-size-m" : "diaper-size-l";
+      mappedConstraints.push({
+        localId: `pub-con-diaper-${Date.now()}`,
+        constraintType: "PRODUCT_COMPATIBILITY",
+        label: `Infant diapers must be Size ${sub.needs_infant_diapers_size} only`,
+        excludedRequiresCooking: false,
+        requiredCompatibilityTags: [tag],
+        sourceEvidence: `Family selected Size ${sub.needs_infant_diapers_size} diapers on mobile portal (${sub.ticket_code})`,
+        approved: false,
+      });
+    }
+    setConstraints(mappedConstraints);
+    setFeedback({
+      type: "info",
+      text: `Loaded public mobile request ${sub.ticket_code} into verification queue. Review items & check Approve on constraints before saving.`,
+    });
+  }
+
+  async function markPublicSubmissionReviewed(
+    subId: string,
+    status: "APPROVED" | "DISMISSED"
+  ) {
+    if (mode === "LIVE" && !subId.startsWith("local-")) {
+      await fetch("/api/public-requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: subId, status }),
+      });
+    }
+    try {
+      const raw = window.localStorage.getItem(PUBLIC_INBOX_STORAGE_KEY);
+      if (raw) {
+        const list: LocalPublicSubmission[] = JSON.parse(raw);
+        const updated = list.map((s) => (s.id === subId ? { ...s, status } : s));
+        window.localStorage.setItem(PUBLIC_INBOX_STORAGE_KEY, JSON.stringify(updated));
+      }
+    } catch {
+      // ignore
+    }
+    setIncomingPublic((prev) => prev.filter((s) => s.id !== subId));
+  }
 
   function matchProduct(name: string, category: string, tag: string | null) {
     if (tag) {
@@ -288,6 +404,10 @@ export default function HouseholdsPage() {
         text: res.message,
       });
       if (res.ok) {
+        if (activeSubmissionId) {
+          await markPublicSubmissionReviewed(activeSubmissionId, "APPROVED");
+          setActiveSubmissionId(null);
+        }
         setReqLines([]);
         setConstraints([]);
         setRawText("");
@@ -316,6 +436,95 @@ export default function HouseholdsPage() {
           mandatory.
         </p>
       </div>
+
+      {/* Incoming Public Mobile Victim Requests Inbox */}
+      <Card className="p-4 border-teal-300 bg-teal-50/40 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Inbox className="w-4 h-4 text-teal-700" />
+            <h2 className="font-bold text-slate-900 text-sm">
+              Incoming Flood-Victim Mobile Requests ({incomingPublic.length} Pending Review)
+            </h2>
+          </div>
+          <Link
+            href="/request"
+            className="text-xs font-semibold text-teal-700 hover:underline"
+          >
+            Open Public Victim Request Portal (/request) →
+          </Link>
+        </div>
+
+        {incomingPublic.length === 0 ? (
+          <p className="text-xs text-slate-600">
+            No pending mobile submissions right now. Affected families can submit
+            anonymous supply requests in Sinhala, Tamil, or English at{" "}
+            <Link href="/request" className="font-semibold text-teal-700 underline">
+              /request
+            </Link>{" "}
+            without logging in — they appear here for volunteer verification
+            before entering allocation.
+          </p>
+        ) : (
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {incomingPublic.map((sub) => (
+              <div
+                key={sub.id}
+                className="p-3.5 rounded-xl bg-white border border-teal-200 space-y-2 text-xs shadow-xs"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono-data font-extrabold text-sm text-[#0B192C]">
+                    {sub.ticket_code}
+                  </span>
+                  <Badge variant="amber">
+                    Size {sub.household_size} · {sub.language.toUpperCase()}
+                  </Badge>
+                </div>
+                <div className="text-slate-700 space-y-0.5">
+                  {sub.requested_items.map((it, idx) => (
+                    <div key={idx} className="font-mono-data">
+                      • {it.label.split(" (")[0]}: {it.quantity} {it.unit}
+                    </div>
+                  ))}
+                  {sub.message_text && (
+                    <p className="text-slate-600 italic pt-1">
+                      &ldquo;{sub.message_text}&rdquo;
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {sub.no_cooking_facilities && (
+                    <Badge variant="amber" className="text-[10px]">
+                      Cannot Cook
+                    </Badge>
+                  )}
+                  {sub.needs_infant_diapers_size && (
+                    <Badge variant="teal" className="text-[10px]">
+                      Diapers Size {sub.needs_infant_diapers_size}
+                    </Badge>
+                  )}
+                </div>
+                <div className="pt-2 border-t border-slate-100 flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    className="flex-1"
+                    onClick={() => loadPublicSubmissionIntoEditor(sub)}
+                  >
+                    Review & Verify
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void markPublicSubmissionReviewed(sub.id, "DISMISSED")}
+                  >
+                    Dismiss
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
 
       {feedback && (
         <div

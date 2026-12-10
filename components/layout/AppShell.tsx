@@ -11,6 +11,7 @@ import {
   Database,
   FlaskConical,
   GitFork,
+  HeartHandshake,
   LogIn,
   LogOut,
   Megaphone,
@@ -28,10 +29,11 @@ import { Badge, Button } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
+  { href: "/request", label: "Victim Request Portal", icon: HeartHandshake, publicPortal: true },
+  { href: "/allocation", label: "Gemini Agent Command", icon: GitFork, highlight: true },
   { href: "/dashboard", label: "Mission Control", icon: Activity },
   { href: "/donations", label: "AI Donation Intake", icon: Camera },
   { href: "/households", label: "Household Needs", icon: MessageSquareText },
-  { href: "/allocation", label: "Allocation Command", icon: GitFork, highlight: true },
   { href: "/strategy-lab", label: "AI Strategy Lab", icon: FlaskConical },
   { href: "/packing", label: "Packing Station", icon: PackageCheck },
   { href: "/shortages", label: "Shortage Intel", icon: Megaphone },
@@ -44,9 +46,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     useReliefKit();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const isLanding = pathname === "/";
+  const isStandalone = pathname === "/" || pathname === "/request";
 
-  if (isLanding) {
+  if (isStandalone) {
     return <div className="min-h-screen bg-slate-50">{children}</div>;
   }
 

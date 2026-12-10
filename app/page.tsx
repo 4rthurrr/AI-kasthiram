@@ -7,16 +7,19 @@ import {
   Activity,
   ArrowRight,
   BarChart3,
+  Bot,
   Camera,
   CheckCircle2,
   Database,
   FlaskConical,
   GitFork,
+  HeartHandshake,
   Lock,
   Megaphone,
   MessageSquareText,
   PackageCheck,
   ShieldCheck,
+  Smartphone,
   Sparkles,
 } from "lucide-react";
 import { ReliefKitLogo } from "@/components/brand/ReliefKitLogo";
@@ -25,10 +28,17 @@ import { useReliefKit } from "@/components/providers/ReliefKitProvider";
 
 const MODULES = [
   {
-    href: "/dashboard",
-    title: "Mission Control",
-    desc: "Live ledger balances, active households, kits, shortages & DB/AI status.",
-    icon: Activity,
+    href: "/request",
+    title: "Flood Victim Mobile Portal",
+    desc: "Zero-login, 30-second Sinhala / Tamil / English family supply request form.",
+    icon: HeartHandshake,
+  },
+  {
+    href: "/allocation",
+    title: "Gemini Agentic Command",
+    desc: "Watch Gemini call 7 real math tools + interactive animated supply-to-kit graph.",
+    icon: GitFork,
+    featured: true,
   },
   {
     href: "/donations",
@@ -38,16 +48,9 @@ const MODULES = [
   },
   {
     href: "/households",
-    title: "Household Needs Intelligence",
-    desc: "Sinhala, Tamil, English & code-mixed requests + operational constraints.",
+    title: "Household Needs & Inbox",
+    desc: "Review incoming mobile victim requests + Sinhala/Tamil/English extraction.",
     icon: MessageSquareText,
-  },
-  {
-    href: "/allocation",
-    title: "Agentic Allocation Command",
-    desc: "Gemini function calling + interactive animated resource-to-kit graph.",
-    icon: GitFork,
-    featured: true,
   },
   {
     href: "/strategy-lab",
@@ -64,12 +67,12 @@ const MODULES = [
   {
     href: "/shortages",
     title: "Shortage Intelligence",
-    desc: "Verified unmet product gaps & multilingual donor appeal drafts.",
+    desc: "Verified unmet product gaps & trilingual donor appeal drafts.",
     icon: Megaphone,
   },
   {
     href: "/impact",
-    title: "Impact & Transparency",
+    title: "Impact & Benchmarks",
     desc: "120-scenario seeded benchmark results, invariants & Responsible AI.",
     icon: BarChart3,
   },
@@ -82,202 +85,227 @@ export default function LandingPage() {
     <div className="min-h-screen flex flex-col bg-slate-50">
       {/* Header */}
       <header className="bg-[#0B192C] text-white border-b border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <ReliefKitLogo size={36} light />
-          <div className="flex items-center gap-3">
-            <Badge
-              variant="teal"
-              className="hidden sm:inline-flex bg-teal-950/80 text-teal-300 border-teal-700/50"
-            >
-              DevFest Sri Lanka 2026 · AI Kasthiram
-            </Badge>
-            <Link href="/auth">
-              <Button size="sm" variant="outline" className="bg-transparent text-slate-200 border-slate-700 hover:bg-slate-800">
-                <Lock className="w-3.5 h-3.5" />
-                Live Mode Sign-In
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+          <ReliefKitLogo size={34} light />
+          <div className="flex items-center gap-2 sm:gap-3">
+            <Link href="/request">
+              <Button size="sm" variant="primary" className="bg-teal-500 hover:bg-teal-400 text-[#0B192C] font-bold border-0">
+                <HeartHandshake className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Need Relief?</span>
+                <span className="sm:hidden">Request Aid</span>
               </Button>
             </Link>
-            <Link href="/allocation">
-              <Button size="sm" variant="primary">
-                Launch Command Center
-                <ArrowRight className="w-3.5 h-3.5" />
+            <Link href="/auth">
+              <Button
+                size="sm"
+                variant="outline"
+                className="bg-transparent text-slate-200 border-slate-700 hover:bg-slate-800"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Station Sign-In</span>
               </Button>
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="bg-[#0B192C] text-white pt-14 pb-20 border-b border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid lg:grid-cols-12 gap-10 items-center">
+      {/* Hero Section: Crystal-Clear Two-Door Entry */}
+      <section className="bg-[#0B192C] text-white pt-10 pb-16 border-b border-slate-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35 }}
-            className="lg:col-span-7 space-y-6"
+            transition={{ duration: 0.3 }}
+            className="text-center max-w-3xl mx-auto space-y-4"
           >
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/30 text-teal-300 text-xs font-semibold">
               <Sparkles className="w-3.5 h-3.5" />
-              Sustainability Track · Disaster Resilience & Resource Efficiency
+              DevFest Sri Lanka 2026 · Sustainability Track · Team HTTP 503
             </div>
 
-            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.1]">
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.12]">
               Every donation.{" "}
               <span className="text-teal-400">Where it matters.</span>
             </h1>
 
-            <p className="text-slate-300 text-lg leading-relaxed max-w-2xl">
-              ReliefKit AI operates at the physical disaster-relief packing table.
-              Google Gemini perceives mixed donations, understands Sinhala, Tamil,
-              and English household constraints, and invokes real deterministic
-              allocation tools — while Supabase protects transactional stock
-              integrity and volunteers approve every relief kit.
+            <p className="text-slate-300 text-base sm:text-lg leading-relaxed">
+              Simple on the outside for flood-affected families. Powered inside
+              by a transparent <strong className="text-white">Google Gemini Agent</strong>{" "}
+              that matches limited physical supplies fairly and safely.
             </p>
+          </motion.div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Link href="/allocation">
-                <Button size="lg" variant="primary" className="px-6">
-                  <GitFork className="w-4 h-4" />
-                  Open Public Demo Sandbox
+          {/* TWO BIG ENTRY DOORS */}
+          <div className="grid md:grid-cols-2 gap-6 max-w-5xl mx-auto">
+            {/* Door 1: Flood-Affected Families */}
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.05 }}
+              className="rounded-2xl bg-white text-slate-900 p-6 sm:p-7 border-2 border-teal-400 shadow-xl flex flex-col justify-between space-y-5"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-xs font-bold">
+                    <Smartphone className="w-3.5 h-3.5" />
+                    FOR AFFECTED FAMILIES · MOBILE FIRST
+                  </span>
+                  <span className="text-xs font-bold text-emerald-700">
+                    No Login Needed
+                  </span>
+                </div>
+
+                <h2 className="text-2xl font-extrabold text-slate-900">
+                  Request Relief Supplies
+                </h2>
+
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Tap what your family needs in <strong>English</strong>,{" "}
+                  <strong>සිංහල</strong>, or <strong>தமிழ்</strong> — mark if
+                  your kitchen is flooded or you need infant diapers — and get an
+                  anonymous relief code in 30 seconds.
+                </p>
+
+                <div className="flex flex-wrap gap-2 text-xs font-semibold text-slate-700">
+                  <span className="px-2.5 py-1 rounded-lg bg-slate-100">
+                    100% Anonymous (No NIC/Name)
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-slate-100">
+                    Big Mobile Buttons
+                  </span>
+                </div>
+              </div>
+
+              <Link href="/request" className="block">
+                <Button size="lg" variant="primary" className="w-full py-3.5 text-base font-extrabold">
+                  <HeartHandshake className="w-5 h-5" />
+                  Request Supplies (English · සිංහල · தமிழ்)
                   <ArrowRight className="w-4 h-4" />
                 </Button>
               </Link>
-              <Link href="/dashboard">
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="bg-slate-900/60 text-white border-slate-700 hover:bg-slate-800"
-                >
-                  Mission Control Dashboard
-                </Button>
-              </Link>
-              <Link href="/impact">
-                <Button
-                  size="lg"
-                  variant="ghost"
-                  className="text-slate-300 hover:bg-slate-800 hover:text-white"
-                >
-                  View 120-Scenario Benchmark
-                </Button>
-              </Link>
-            </div>
+            </motion.div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-800/80 text-xs">
-              <div>
-                <div className="text-slate-400">Min Water Floor</div>
-                <div className="font-mono-data text-base font-bold text-teal-400">
-                  33.3% → 75.0%
+            {/* Door 2: Relief Station Coordinators & Judges */}
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.1 }}
+              className="rounded-2xl bg-[#112240] text-white p-6 sm:p-7 border-2 border-teal-500/40 shadow-xl flex flex-col justify-between space-y-5"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/30 text-xs font-bold">
+                    <Bot className="w-3.5 h-3.5" />
+                    FOR COORDINATORS &amp; JUDGES
+                  </span>
+                  <span className="text-xs font-mono-data text-emerald-400">
+                    {health.liveAiConfigured ? health.modelId : "DEMO READY"}
+                  </span>
                 </div>
-              </div>
-              <div>
-                <div className="text-slate-400">120-Run Invariants</div>
-                <div className="font-mono-data text-base font-bold text-emerald-400">
-                  100% Conserved
-                </div>
-              </div>
-              <div>
-                <div className="text-slate-400">Supabase Ledger</div>
-                <div className="font-mono-data text-base font-bold text-white">
-                  {health.databaseStatus === "connected" ? "CONNECTED" : "READY"}
-                </div>
-              </div>
-              <div>
-                <div className="text-slate-400">Additional Cost</div>
-                <div className="font-mono-data text-base font-bold text-white">
-                  USD 0.00
-                </div>
-              </div>
-            </div>
-          </motion.div>
 
-          {/* Architectural Separation Card */}
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.08 }}
-            className="lg:col-span-5"
-          >
-            <div className="rounded-2xl bg-[#112240] border border-slate-700/70 p-6 space-y-4 shadow-xl">
-              <div className="flex items-center justify-between border-b border-slate-700/60 pb-3">
-                <span className="text-xs font-bold uppercase tracking-wider text-teal-300">
-                  Four-Layer Responsibility Separation
-                </span>
-                <span className="text-[11px] font-mono-data text-slate-400">
-                  ZERO HALLUCINATED STOCK
-                </span>
+                <h2 className="text-2xl font-extrabold text-white">
+                  Gemini Agentic Command Center
+                </h2>
+
+                <p className="text-sm text-slate-300 leading-relaxed">
+                  Watch the 4-step <strong>Gemini Agent</strong> inspect
+                  inventory, invoke real allocation math tools, lift lowest-family
+                  water coverage from <strong className="text-amber-300">33.3%</strong>{" "}
+                  to <strong className="text-teal-300">75.0%</strong>, and hand a
+                  verified packing plan to volunteers.
+                </p>
+
+                <div className="flex flex-wrap gap-2 text-xs font-semibold text-slate-200">
+                  <span className="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700">
+                    Instant Public Demo (0 Quota)
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700">
+                    Live Google OAuth 2.0 Mode
+                  </span>
+                </div>
               </div>
 
-              {[
-                {
-                  step: "01",
-                  title: "Gemini Understands & Reasons",
-                  desc: "Multimodal photo perception, Sinhala/Tamil/English extraction, and bounded function calling over read-only planning tools.",
-                  icon: Sparkles,
-                },
-                {
-                  step: "02",
-                  title: "Deterministic Engine Calculates & Validates",
-                  desc: "Pure TypeScript discrete-unit math (FCFS, Balanced Proportional, Complete Kit, Priority) audited against 10 hard invariants.",
-                  icon: FlaskConical,
-                },
-                {
-                  step: "03",
-                  title: "Supabase Persists & Protects",
-                  desc: "PostgreSQL RLS, row-level FOR UPDATE locking, optimistic inventory_version checks, and an append-only ledger.",
-                  icon: Database,
-                },
-                {
-                  step: "04",
-                  title: "Volunteers Approve & Execute",
-                  desc: "Mandatory human verification at intake, household constraints, allocation approval, packing checklists, and donor appeals.",
-                  icon: ShieldCheck,
-                },
-              ].map((layer) => {
-                const Icon = layer.icon;
-                return (
-                  <div
-                    key={layer.step}
-                    className="flex items-start gap-3.5 p-3 rounded-xl bg-slate-900/50 border border-slate-800/80"
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <Link href="/allocation" className="flex-1">
+                  <Button
+                    size="lg"
+                    className="w-full py-3.5 text-sm font-extrabold bg-teal-500 hover:bg-teal-400 text-[#0B192C] border-0"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-teal-500/15 border border-teal-500/30 flex items-center justify-center shrink-0 text-teal-300">
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <div className="space-y-0.5">
-                      <div className="text-sm font-bold text-white flex items-center gap-2">
-                        <span className="font-mono-data text-[11px] text-teal-400">
-                          {layer.step}
-                        </span>
-                        {layer.title}
-                      </div>
-                      <p className="text-xs text-slate-300 leading-relaxed">
-                        {layer.desc}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
+                    <GitFork className="w-4 h-4" />
+                    Open Agentic Command
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                </Link>
+                <Link href="/dashboard">
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="w-full sm:w-auto py-3.5 bg-slate-900/60 text-white border-slate-700 hover:bg-slate-800"
+                  >
+                    <Activity className="w-4 h-4" />
+                    Dashboard
+                  </Button>
+                </Link>
+              </div>
+            </motion.div>
+          </div>
+
+          {/* Key Verified Stats Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-5xl mx-auto pt-4 border-t border-slate-800/80 text-xs text-center">
+            <div>
+              <div className="text-slate-400">Water Fairness Lift</div>
+              <div className="font-mono-data text-base font-bold text-teal-400">
+                33.3% → 75.0%
+              </div>
             </div>
-          </motion.div>
+            <div>
+              <div className="text-slate-400">120-Scenario Audit</div>
+              <div className="font-mono-data text-base font-bold text-emerald-400">
+                100% Conserved
+              </div>
+            </div>
+            <div>
+              <div className="text-slate-400">Supabase Ledger</div>
+              <div className="font-mono-data text-base font-bold text-white">
+                {health.databaseStatus === "connected" ? "CONNECTED" : "READY"}
+              </div>
+            </div>
+            <div>
+              <div className="text-slate-400">Additional Cost</div>
+              <div className="font-mono-data text-base font-bold text-white">
+                USD 0.00
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* 8 Integrated Screens Directory */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-14 space-y-6">
+      {/* Complete Workflow Directory */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h2 className="text-2xl font-bold text-slate-900">
-              Complete 8-Screen Packing-Station Workflow
+              Complete End-to-End Workflow
             </h2>
             <p className="text-sm text-slate-600 mt-1">
-              Explore immediately in Public Demo Mode (isolated browser sandbox,
-              zero AI quota consumed) or sign in for authenticated Live Supabase
-              + Gemini operation.
+              From a flood-affected family&apos;s phone → volunteer verification →
+              Gemini Agentic planning → packed relief kits.
             </p>
           </div>
-          <Badge variant="emerald">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            All 8 Modules Functional Today
-          </Badge>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="emerald">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              Zero Beneficiary PII
+            </Badge>
+            <Badge variant="teal">
+              <Database className="w-3.5 h-3.5" />
+              Transactional Stock Locks
+            </Badge>
+            <Badge variant="navy">
+              <ShieldCheck className="w-3.5 h-3.5 text-teal-300" />
+              Human-in-the-Loop
+            </Badge>
+          </div>
         </div>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -303,7 +331,9 @@ export default function LandingPage() {
                       >
                         <Icon className="w-5 h-5" />
                       </div>
-                      {m.featured && <Badge variant="teal">Primary Showcase</Badge>}
+                      {m.featured && (
+                        <Badge variant="teal">Agentic Showcase</Badge>
+                      )}
                     </div>
                     <div>
                       <h3 className="font-bold text-slate-900 group-hover:text-teal-700 transition-colors">
