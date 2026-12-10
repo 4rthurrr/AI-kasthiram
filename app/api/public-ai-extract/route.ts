@@ -132,6 +132,38 @@ function deterministicTrilingualFallback(
     });
   }
 
+  // Open-ended extra flood relief items (beyond the 5 standard pre-stocked items)
+  const extraMatchers: Array<{
+    regex: RegExp;
+    name: string;
+    category: HouseholdExtractionResponse["requestedItems"][number]["normalizedCategory"];
+    unit: string;
+    defaultQty: number;
+  }> = [
+    { regex: /mosquito\s*net|මදුරු\s*දැල|கொசு\s*வலை/i, name: "Mosquito Net", category: "SHELTER_NFI", unit: "piece", defaultQty: 2 },
+    { regex: /blanket|bed\s*sheet|පොරවන|ඇඳ\s*ඇතිරිලි|போர்வை/i, name: "Blankets", category: "SHELTER_NFI", unit: "piece", defaultQty: 2 },
+    { regex: /torch|flashlight|flash\s*light|ටෝච්|විදුලි\s*පන්දම|டார்ச்/i, name: "Flashlight / Torch", category: "SHELTER_NFI", unit: "unit", defaultQty: 1 },
+    { regex: /sanitary\s*pad|pads|සනීපාරක්ෂක|நாப்கின்/i, name: "Sanitary Pads", category: "HYGIENE", unit: "packet", defaultQty: 2 },
+    { regex: /candle|matches|ඉටිපන්දම්|ගිනිපෙට්ටි|மெழுகுவர்த்தி/i, name: "Candles & Matches", category: "SHELTER_NFI", unit: "pack", defaultQty: 2 },
+    { regex: /first\s*aid|bandage|panadol|medicine|ors|ප්‍රථමාධාර|බෙහෙත්|முதலுதவி/i, name: "Basic First Aid / Medical Review", category: "MEDICAL_FIRST_AID", unit: "kit", defaultQty: 1 },
+    { regex: /mat\b|sleeping\s*mat|පැදුර|பாய்/i, name: "Sleeping Mat", category: "SHELTER_NFI", unit: "piece", defaultQty: 2 },
+  ];
+
+  for (const matcher of extraMatchers) {
+    if (matcher.regex.test(text)) {
+      const qtyMatch = text.match(new RegExp(`(\\d+)\\s*(?:x\\s*)?${matcher.regex.source}`, "i"));
+      items.push({
+        productName: matcher.name,
+        normalizedCategory: matcher.category,
+        requestedQuantity: qtyMatch ? Math.max(1, Math.min(20, parseInt(qtyMatch[1], 10))) : matcher.defaultQty,
+        unit: matcher.unit,
+        compatibilityTag: null,
+        sourceEvidence: `Detected extra non-catalog need (${matcher.name}) in family message`,
+        uncertainty: "LOW",
+      });
+    }
+  }
+
   const constraints: HouseholdExtractionResponse["operationalConstraints"] = [];
   if (noCook) {
     constraints.push({

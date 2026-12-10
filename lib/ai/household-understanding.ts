@@ -122,7 +122,8 @@ export async function analyzeHouseholdRequest(input: {
     "4. Extract ONLY explicitly requested products, quantities, and explicit operational constraints (e.g. no cooking facilities -> excludedRequiresCooking: true; explicit diaper size -> compatibilityTag: 'diaper-size-m').",
     "5. Normalize quantities to these discrete centre units where clear (e.g. 4 L water = 8 x '500 ml bottle'): " +
       input.catalogDescription,
-    "6. If quantity or unit is ambiguous, list it in ambiguities and formulate short clarificationQuestions for the volunteer.",
+    "6. Do NOT drop explicitly requested items that are outside the station's core catalog (e.g. blankets, mosquito nets, flashlights/torches, sanitary pads, candles, sleeping mats, basic first aid supplies, baby clothes). Extract every requested extra item with its clear productName, normalizedCategory ('SHELTER_NFI', 'HYGIENE', 'MEDICAL_FIRST_AID', or 'OTHER'), sensible integer requestedQuantity, and discrete unit so volunteers can track custom needs and donor appeals.",
+    "7. If quantity or unit is ambiguous, list it in ambiguities and formulate short clarificationQuestions for the volunteer.",
   ].join("\n");
 
   const parts: Part[] = [];

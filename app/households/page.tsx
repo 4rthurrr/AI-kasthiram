@@ -78,6 +78,9 @@ export default function HouseholdsPage() {
   const [constraints, setConstraints] = useState<EditableConstraint[]>([]);
   const [incomingPublic, setIncomingPublic] = useState<LocalPublicSubmission[]>([]);
   const [activeSubmissionId, setActiveSubmissionId] = useState<string | null>(null);
+  const [pendingCustomItems, setPendingCustomItems] = useState<
+    Array<{ label: string; quantity: number; unit: string; category?: string }>
+  >([]);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error" | "info";
     text: string;
@@ -120,20 +123,50 @@ export default function HouseholdsPage() {
         : `Public mobile request (${sub.language}) via /request portal`
     );
 
-    const mappedReqs: EditableReqLine[] = sub.requested_items.map((it, idx) => {
-      const prod =
-        snapshot.products.find((p) => p.id === it.productId || p.sku === it.sku) ??
-        snapshot.products[0];
-      return {
-        localId: `pub-req-${Date.now()}-${idx}`,
-        productId: prod.id,
-        requestedQuantity: it.quantity,
-        distributionUnit: prod.distributionUnit,
-        compatibilityTag: prod.compatibilityTag,
-        sourceEvidence: `Submitted via public mobile portal (${sub.ticket_code})`,
-      };
-    });
+    const mappedReqs: EditableReqLine[] = [];
+    const customOffCatalog: Array<{
+      label: string;
+      quantity: number;
+      unit: string;
+      category?: string;
+    }> = [];
+
+    for (const [idx, it] of sub.requested_items.entries()) {
+      const prod = !it.isCustom
+        ? snapshot.products.find(
+            (p) => (it.productId && p.id === it.productId) || p.sku === it.sku
+          )
+        : undefined;
+      if (prod) {
+        mappedReqs.push({
+          localId: `pub-req-${Date.now()}-${idx}`,
+          productId: prod.id,
+          requestedQuantity: it.quantity,
+          distributionUnit: prod.distributionUnit,
+          compatibilityTag: prod.compatibilityTag,
+          sourceEvidence: `Submitted via public mobile portal (${sub.ticket_code})`,
+        });
+      } else {
+        customOffCatalog.push({
+          label: it.label,
+          quantity: it.quantity,
+          unit: it.unit,
+          category: it.category,
+        });
+      }
+    }
+
     setReqLines(mappedReqs);
+    setPendingCustomItems(customOffCatalog);
+
+    if (customOffCatalog.length > 0) {
+      const customSummary = customOffCatalog
+        .map((c) => `${c.quantity}× ${c.label} (${c.unit})`)
+        .join(", ");
+      setNotes((prev) =>
+        `${prev} | Custom off-catalog requests: ${customSummary}`.slice(0, 600)
+      );
+    }
 
     const mappedConstraints: EditableConstraint[] = [];
     if (sub.no_cooking_facilities) {
@@ -481,8 +514,15 @@ export default function HouseholdsPage() {
                 </div>
                 <div className="text-slate-700 space-y-0.5">
                   {sub.requested_items.map((it, idx) => (
-                    <div key={idx} className="font-mono-data">
-                      • {it.label.split(" (")[0]}: {it.quantity} {it.unit}
+                    <div key={idx} className="font-mono-data flex items-center gap-1.5 flex-wrap">
+                      <span>
+                        • {it.label.split(" (")[0]}: {it.quantity} {it.unit}
+                      </span>
+                      {(it.isCustom || !it.productId) && (
+                        <span className="text-[10px] font-sans font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                          Custom
+                        </span>
+                      )}
                     </div>
                   ))}
                   {sub.message_text && (
@@ -737,6 +777,29 @@ export default function HouseholdsPage() {
               Add Line
             </Button>
           </div>
+
+          {pendingCustomItems.length > 0 && (
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1.5">
+              <div className="font-bold text-amber-950">
+                Custom / Off-Catalog Items Requested (Not in Standard 5-Item Stock)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {pendingCustomItems.map((ci, i) => (
+                  <span
+                    key={i}
+                    className="font-mono-data font-semibold px-2 py-0.5 rounded-md bg-white border border-amber-300 text-amber-900"
+                  >
+                    {ci.quantity}× {ci.label} ({ci.unit})
+                  </span>
+                ))}
+              </div>
+              <p className="text-[11px] text-amber-800">
+                Preserved automatically in the household&apos;s verified notes so
+                volunteers can source them or include them in donor appeals (not
+                misclassified as standard stock).
+              </p>
+            </div>
+          )}
 
           <div className="grid sm:grid-cols-3 gap-3">
             <div>

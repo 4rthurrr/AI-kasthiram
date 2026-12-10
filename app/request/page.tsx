@@ -15,12 +15,14 @@ import {
   Loader2,
   Mic,
   Minus,
+  PackagePlus,
   Plus,
   ShieldCheck,
   Sparkles,
   Square,
   Users,
   Wheat,
+  X,
 } from "lucide-react";
 import { ReliefKitLogo } from "@/components/brand/ReliefKitLogo";
 import { GeminiSpark } from "@/components/brand/GeminiSpark";
@@ -54,8 +56,68 @@ const SAMPLE_PROMPTS: Array<{
   {
     id: "en",
     lang: "en",
-    chipLabel: "English Example (No Gas + Baby)",
-    text: "We are 4 people trapped upstairs. Kitchen is flooded so we cannot cook raw rice. Please send 4 litres drinking water, 4 biscuit packets, 2 soap bars, and 8 Size M baby diapers.",
+    chipLabel: "English Example (No Gas + Mosquito Nets)",
+    text: "We are 4 people trapped upstairs. Kitchen is flooded so we cannot cook raw rice. Please send 4 litres drinking water, 4 biscuit packets, 8 Size M baby diapers, 2 mosquito nets, and 1 flashlight.",
+  },
+];
+
+interface CustomRequestedItem {
+  id: string;
+  name: string;
+  quantity: number;
+  unit: string;
+  category: string;
+  fromAi?: boolean;
+}
+
+const QUICK_CUSTOM_ITEMS: Array<{
+  key: string;
+  name: Record<Lang, string>;
+  canonicalName: string;
+  unit: string;
+  category: string;
+}> = [
+  {
+    key: "blankets",
+    name: { en: "Blankets", si: "පොරවන", ta: "போர்வைகள்" },
+    canonicalName: "Blankets",
+    unit: "piece",
+    category: "SHELTER_NFI",
+  },
+  {
+    key: "mosquito_net",
+    name: { en: "Mosquito Net", si: "මදුරු දැල්", ta: "கொசு வலை" },
+    canonicalName: "Mosquito Net",
+    unit: "piece",
+    category: "SHELTER_NFI",
+  },
+  {
+    key: "flashlight",
+    name: { en: "Flashlight / Torch", si: "ටෝච් / විදුලි පන්දම", ta: "டார்ச் லைட்" },
+    canonicalName: "Flashlight / Torch",
+    unit: "unit",
+    category: "SHELTER_NFI",
+  },
+  {
+    key: "sanitary_pads",
+    name: { en: "Sanitary Pads", si: "සනීපාරක්ෂක තුවා", ta: "சானிட்டரி நாப்கின்" },
+    canonicalName: "Sanitary Pads",
+    unit: "packet",
+    category: "HYGIENE",
+  },
+  {
+    key: "candles",
+    name: { en: "Candles & Matches", si: "ඉටිපන්දම්", ta: "மெழுகுவர்த்தி" },
+    canonicalName: "Candles & Matches",
+    unit: "pack",
+    category: "SHELTER_NFI",
+  },
+  {
+    key: "first_aid",
+    name: { en: "Basic First Aid", si: "ප්‍රථමාධාර", ta: "முதலுதவி பெட்டி" },
+    canonicalName: "Basic First Aid Kit",
+    unit: "kit",
+    category: "MEDICAL_FIRST_AID",
   },
 ];
 
@@ -258,6 +320,9 @@ export default function PublicFloodRequestPage() {
     SOAP: 2,
     DIAPERS: 0,
   });
+  const [customItems, setCustomItems] = useState<CustomRequestedItem[]>([]);
+  const [newCustomName, setNewCustomName] = useState("");
+  const [newCustomQty, setNewCustomQty] = useState(1);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -297,24 +362,64 @@ export default function PublicFloodRequestPage() {
 
     let nextDiaperSize: "M" | "L" | null = null;
     const nextCounts = { WATER: 0, BISCUITS: 0, RICE: 0, SOAP: 0, DIAPERS: 0 };
+    const nextCustom: CustomRequestedItem[] = [];
 
-    for (const item of extraction.requestedItems) {
+    for (const [idx, item] of extraction.requestedItems.entries()) {
       const lower = item.productName.toLowerCase();
-      if (item.normalizedCategory === "DRINKING_WATER" || lower.includes("water")) {
+      if (
+        item.normalizedCategory === "DRINKING_WATER" ||
+        /\bwater\b|වතුර|குடிநீர்/i.test(lower)
+      ) {
         nextCounts.WATER = Math.max(1, Math.min(30, item.requestedQuantity));
-      } else if (item.normalizedCategory === "READY_TO_EAT" || lower.includes("biscuit")) {
+      } else if (
+        lower.includes("biscuit") ||
+        lower.includes("cracker") ||
+        lower.includes("බිස්කට්") ||
+        lower.includes("பிஸ்கட்")
+      ) {
         nextCounts.BISCUITS = Math.max(1, Math.min(20, item.requestedQuantity));
       } else if (
-        !hasNoCook &&
-        (item.normalizedCategory === "STAPLE_FOOD" || lower.includes("rice"))
+        lower.includes("rice") ||
+        lower.includes("හාල්") ||
+        lower.includes("සහල්") ||
+        lower.includes("அரிசி")
       ) {
-        nextCounts.RICE = Math.max(1, Math.min(20, item.requestedQuantity));
-      } else if (item.normalizedCategory === "HYGIENE" || lower.includes("soap")) {
+        if (!hasNoCook) {
+          nextCounts.RICE = Math.max(1, Math.min(20, item.requestedQuantity));
+        }
+      } else if (
+        lower.includes("soap") ||
+        lower.includes("සබන්") ||
+        lower.includes("சோப்பு")
+      ) {
         nextCounts.SOAP = Math.max(1, Math.min(15, item.requestedQuantity));
-      } else if (item.normalizedCategory === "INFANT_CARE" || lower.includes("diaper")) {
+      } else if (
+        lower.includes("diaper") ||
+        lower.includes("nappy") ||
+        lower.includes("ඩයපර්") ||
+        lower.includes("டயப்பர்")
+      ) {
         nextCounts.DIAPERS = Math.max(1, Math.min(30, item.requestedQuantity));
         const tag = (item.compatibilityTag ?? "").toLowerCase();
         nextDiaperSize = tag.includes("-l") || lower.includes("size l") ? "L" : "M";
+      } else if (nextCustom.length < 7) {
+        // Preserve ANY extra item beyond the 5 core station supplies!
+        const trimmedName = item.productName.trim();
+        if (
+          trimmedName &&
+          !nextCustom.some(
+            (c) => c.name.toLowerCase() === trimmedName.toLowerCase()
+          )
+        ) {
+          nextCustom.push({
+            id: `ai-custom-${Date.now()}-${idx}`,
+            name: trimmedName.slice(0, 80),
+            quantity: Math.max(1, Math.min(20, item.requestedQuantity || 1)),
+            unit: (item.unit || "item").slice(0, 30),
+            category: item.normalizedCategory || "OTHER",
+            fromAi: true,
+          });
+        }
       }
     }
 
@@ -334,6 +439,7 @@ export default function PublicFloodRequestPage() {
     }
 
     setCounts(nextCounts);
+    setCustomItems(nextCustom);
 
     const filledSummary = [
       nextCounts.WATER > 0 ? `${nextCounts.WATER} water` : null,
@@ -342,7 +448,14 @@ export default function PublicFloodRequestPage() {
       nextCounts.SOAP > 0 ? `${nextCounts.SOAP} soap` : null,
     ].filter(Boolean);
     if (filledSummary.length > 0) {
-      actions.push(`Auto-filled supplies → ${filledSummary.join(", ")}`);
+      actions.push(`Auto-filled standard stock → ${filledSummary.join(", ")}`);
+    }
+    if (nextCustom.length > 0) {
+      actions.push(
+        `Extra custom needs detected → ${nextCustom
+          .map((c) => `${c.quantity}× ${c.name}`)
+          .join(", ")}`
+      );
     }
 
     setAiResult({
@@ -477,6 +590,63 @@ export default function PublicFloodRequestPage() {
     }));
   }
 
+  function addCustomItem(
+    name: string,
+    qty = 1,
+    unit = "item",
+    category = "OTHER"
+  ) {
+    const clean = name.trim().slice(0, 80);
+    if (!clean) return;
+    setCustomItems((prev) => {
+      const existingIdx = prev.findIndex(
+        (item) => item.name.toLowerCase() === clean.toLowerCase()
+      );
+      if (existingIdx >= 0) {
+        return prev.map((item, idx) =>
+          idx === existingIdx
+            ? { ...item, quantity: Math.min(30, item.quantity + qty) }
+            : item
+        );
+      }
+      if (prev.length >= 7) return prev;
+      return [
+        ...prev,
+        {
+          id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: clean,
+          quantity: Math.max(1, Math.min(30, qty)),
+          unit,
+          category,
+          fromAi: false,
+        },
+      ];
+    });
+  }
+
+  function adjustCustomItemQty(id: string, delta: number) {
+    setCustomItems((prev) =>
+      prev
+        .map((item) =>
+          item.id === id
+            ? { ...item, quantity: Math.min(30, item.quantity + delta) }
+            : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
+  }
+
+  function removeCustomItem(id: string) {
+    setCustomItems((prev) => prev.filter((item) => item.id !== id));
+  }
+
+  function handleAddManualCustomItem() {
+    if (!newCustomName.trim()) return;
+    addCustomItem(newCustomName, newCustomQty, "item", "OTHER");
+    setNewCustomName("");
+    setNewCustomQty(1);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitError(null);
@@ -528,6 +698,20 @@ export default function PublicFloodRequestPage() {
             : "Infant Diapers — Size L",
         quantity: counts.DIAPERS,
         unit: "piece",
+      });
+    }
+
+    // Append open-ended custom items requested beyond the 5 standard supplies (capped to 12 total)
+    for (const [idx, custom] of customItems.entries()) {
+      if (requestedItems.length >= 12) break;
+      requestedItems.push({
+        sku: `CUSTOM-${idx + 1}`,
+        productId: null,
+        label: custom.name,
+        quantity: custom.quantity,
+        unit: custom.unit,
+        isCustom: true,
+        category: custom.category,
       });
     }
 
@@ -703,6 +887,7 @@ export default function PublicFloodRequestPage() {
                   setSubmittedTicket(null);
                   setAiResult(null);
                   setNaturalText("");
+                  setCustomItems([]);
                 }}
                 className="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm cursor-pointer"
               >
@@ -1086,6 +1271,165 @@ export default function PublicFloodRequestPage() {
                     </div>
                   );
                 })}
+              </div>
+              {/* Open-Ended Custom Items Beyond Standard Station Stock */}
+              <div className="pt-4 border-t border-slate-200 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+                      <PackagePlus className="w-4 h-4 text-teal-600 shrink-0" />
+                      <span>
+                        {lang === "si"
+                          ? "වෙනත් අවශ්‍ය ද්‍රව්‍ය (ඕනෑම දෙයක් එක් කරන්න)"
+                          : lang === "ta"
+                            ? "வேறு தேவையான பொருட்கள் (எதையும் சேர்க்கலாம்)"
+                            : "Need Something Else? (Any Other Item)"}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {lang === "si"
+                        ? "ඉහත ලැයිස්තුවේ නැති ඕනෑම අවශ්‍යතාවයක් AI මගින් හෝ පහතින් එක් කරන්න."
+                        : lang === "ta"
+                          ? "மேலே இல்லாத எந்தப் பொருளையும் AI மூலம் அல்லது கீழே சேர்க்கலாம்."
+                          : "Speak/type anything above or add any extra item below (blankets, mosquito nets, torches, pads, etc.)."}
+                    </p>
+                  </div>
+                  {customItems.length > 0 && (
+                    <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                      {customItems.length} Extra
+                    </span>
+                  )}
+                </div>
+
+                {/* Active Custom Items List */}
+                {customItems.length > 0 && (
+                  <div className="space-y-2">
+                    {customItems.map((ci) => (
+                      <div
+                        key={ci.id}
+                        className="p-2.5 rounded-xl border border-amber-300 bg-amber-50/50 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-xs sm:text-sm text-slate-900 truncate">
+                              {ci.name}
+                            </span>
+                            {ci.fromAi && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">
+                                AI Extracted
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {ci.unit} · Custom request for volunteers
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => adjustCustomItemQty(ci.id, -1)}
+                            className="w-8 h-8 rounded-lg bg-white border border-slate-300 flex items-center justify-center cursor-pointer"
+                            aria-label={`Decrease ${ci.name}`}
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="w-6 text-center font-mono-data font-extrabold text-xs text-slate-900">
+                            {ci.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => adjustCustomItemQty(ci.id, 1)}
+                            className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center cursor-pointer"
+                            aria-label={`Increase ${ci.name}`}
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeCustomItem(ci.id)}
+                            className="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
+                            aria-label={`Remove ${ci.name}`}
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* 1-Tap Quick Common Flood Extra Chips */}
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_CUSTOM_ITEMS.map((quick) => (
+                    <button
+                      key={quick.key}
+                      type="button"
+                      onClick={() =>
+                        addCustomItem(
+                          quick.canonicalName,
+                          1,
+                          quick.unit,
+                          quick.category
+                        )
+                      }
+                      className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-teal-50 text-slate-700 hover:text-teal-800 border border-slate-200 hover:border-teal-300 transition-colors cursor-pointer"
+                    >
+                      + {quick.name[lang]}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Free-Text Custom Item Adder */}
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newCustomName}
+                    onChange={(e) => setNewCustomName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddManualCustomItem();
+                      }
+                    }}
+                    maxLength={80}
+                    placeholder={
+                      lang === "si"
+                        ? "වෙනත් දෙයක් ලියන්න (උදා: පැදුර, ළදරු ඇඳුම්)..."
+                        : lang === "ta"
+                          ? "வேறு பொருளை எழுதுங்கள் (எ.கா: பாய், உடைகள்)..."
+                          : "Type any other needed item (e.g. sleeping mat, baby clothes)..."
+                    }
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={newCustomQty}
+                    onChange={(e) =>
+                      setNewCustomQty(
+                        Math.max(1, Math.min(30, parseInt(e.target.value || "1", 10)))
+                      )
+                    }
+                    aria-label="Custom item quantity"
+                    className="w-14 px-2 py-2 rounded-xl border border-slate-300 text-xs font-mono-data font-bold text-center text-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddManualCustomItem}
+                    disabled={!newCustomName.trim() || customItems.length >= 7}
+                    className="px-3 py-2 rounded-xl bg-[#0B192C] hover:bg-slate-800 text-white text-xs font-bold shrink-0 cursor-pointer disabled:opacity-40"
+                  >
+                    + Add
+                  </button>
+                </div>
+
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Extra items outside standard station stock are flagged for
+                  volunteers &amp; public donor appeals. Medical requests are
+                  routed to qualified medical staff (AI never prescribes
+                  medication).
+                </p>
               </div>
             </section>
 

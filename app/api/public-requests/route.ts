@@ -14,10 +14,12 @@ const PublicSubmitSchema = z
       .array(
         z.object({
           sku: z.string().min(1).max(40),
-          productId: z.string().uuid(),
+          productId: z.string().uuid().nullable().optional(),
           label: z.string().min(1).max(120),
           quantity: z.number().int().min(1).max(50),
           unit: z.string().min(1).max(40),
+          isCustom: z.boolean().optional(),
+          category: z.string().max(40).optional(),
         })
       )
       .max(12)

@@ -8,10 +8,12 @@ export interface LocalPublicSubmission {
   message_text: string;
   requested_items: Array<{
     sku: string;
-    productId: string;
+    productId?: string | null;
     label: string;
     quantity: number;
     unit: string;
+    isCustom?: boolean;
+    category?: string;
   }>;
   no_cooking_facilities: boolean;
   needs_infant_diapers_size: "M" | "L" | null;
