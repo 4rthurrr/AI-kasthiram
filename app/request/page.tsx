@@ -872,7 +872,7 @@ export default function PublicFloodRequestPage() {
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
               {submittedTicket.savedToCloud
                 ? "Queued safely in station volunteer review inbox (Supabase)."
-                : "Saved in local station inbox for demonstration."}
+                : "Saved to local station review queue."}
             </div>
 
             <div className="pt-2 flex flex-col gap-2.5">
@@ -887,7 +887,13 @@ export default function PublicFloodRequestPage() {
                 onClick={() => {
                   setSubmittedTicket(null);
                   setAiResult(null);
+                  setAiError(null);
+                  setSubmitError(null);
                   setNaturalText("");
+                  setHouseholdSize(4);
+                  setNoCooking(false);
+                  setDiaperSize(null);
+                  setCounts({ WATER: 6, BISCUITS: 2, RICE: 3, SOAP: 2, DIAPERS: 0 });
                   setCustomItems([]);
                 }}
                 className="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm cursor-pointer"

@@ -105,15 +105,15 @@ export function AboutDocsView() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link href="/request">
-            <Button variant="outline" size="sm">
+            <Button variant="outline" size="sm" className="whitespace-nowrap">
               <HeartHandshake className="w-4 h-4 text-teal-600" />
               Family Portal
             </Button>
           </Link>
           <Link href="/allocation">
-            <Button variant="navy" size="sm">
+            <Button variant="navy" size="sm" className="whitespace-nowrap">
               <GitFork className="w-4 h-4 text-teal-300" />
               Open AI Allocation
               <ArrowRight className="w-3.5 h-3.5" />

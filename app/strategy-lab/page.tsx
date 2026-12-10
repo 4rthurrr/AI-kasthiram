@@ -22,7 +22,7 @@ import { compareStrategies } from "@/lib/allocation/engine";
 import { STRATEGY_CATALOG } from "@/lib/allocation/strategies";
 import type { PlanningSnapshot } from "@/lib/schemas/domain";
 import { Badge, Button, Card } from "@/components/ui/primitives";
-import { formatPercent } from "@/lib/utils";
+import { formatBaseQuantity, formatPercent } from "@/lib/utils";
 
 export default function StrategyLabPage() {
   const { snapshot } = useReliefKit();
@@ -126,12 +126,13 @@ export default function StrategyLabPage() {
                     <span className="font-semibold text-slate-800 truncate pr-2">
                       {inv.productName.split(" (")[0]}
                     </span>
-                    <span className="font-mono-data font-bold text-teal-700">
-                      {inv.availableStock} {inv.distributionUnit} (
-                      {Number(
-                        (inv.availableStock * inv.packageQuantity).toFixed(1)
-                      )}{" "}
-                      {inv.baseUnit})
+                    <span className="font-mono-data font-bold text-teal-700 shrink-0">
+                      {formatBaseQuantity(
+                        inv.availableStock,
+                        inv.packageQuantity,
+                        inv.baseUnit,
+                        inv.distributionUnit
+                      )}
                     </span>
                   </div>
                   <input

@@ -39,7 +39,7 @@ export default function ShortagesPage() {
         if (!res.ok) {
           setFeedback({
             type: "error",
-            text: `${data.error ?? "Live Gemini appeal generation failed."} Switch to Public Demo Mode to preview verified multilingual drafts.`,
+            text: `${data.error ?? "Live Gemini appeal generation failed."} Switch to Sandbox to preview multilingual appeal drafts.`,
           });
           return;
         }
@@ -73,7 +73,7 @@ export default function ShortagesPage() {
     const res = await confirmDonationBatch({
       submissionId: `RESUPPLY-WATER-${Date.now()}`,
       sourceType: "MANUAL",
-      notes: "Resupply demonstration: +8 sealed 500 ml water bottles (+4 L)",
+      notes: "Resupply batch: +8 sealed 500 ml water bottles (+4 L)",
       items: [
         {
           productId: waterProd.id,
@@ -112,8 +112,13 @@ export default function ShortagesPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={handleSimulateResupply}>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleSimulateResupply}
+            className="whitespace-nowrap"
+          >
             <Droplets className="w-4 h-4 text-teal-600" />
             +8 Water Bottles (+4 L)
           </Button>
@@ -121,14 +126,17 @@ export default function ShortagesPage() {
             variant="navy"
             size="sm"
             onClick={handleGenerateAppeals}
-            disabled={generating}
+            disabled={generating || activeShortages.length === 0}
+            className="whitespace-nowrap"
           >
             <Sparkles className="w-4 h-4 text-teal-300" />
             {generating
               ? "Drafting Appeals..."
-              : mode === "LIVE"
-                ? "Draft Appeals with Gemini"
-                : "Draft Sample Appeals"}
+              : activeShortages.length === 0
+                ? "All Shortages Covered"
+                : mode === "LIVE"
+                  ? "Draft Appeals with Gemini"
+                  : "Draft Sample Appeals"}
           </Button>
         </div>
       </div>
@@ -146,7 +154,7 @@ export default function ShortagesPage() {
           <span>{feedback.text}</span>
           {feedback.type === "error" && mode === "LIVE" && (
             <Button size="sm" variant="outline" onClick={() => setMode("DEMO")}>
-              Switch to Public Demo Mode
+              Switch to Sandbox
             </Button>
           )}
         </div>
@@ -208,7 +216,7 @@ export default function ShortagesPage() {
                   </td>
                   <td className="px-5 py-3 text-right">
                     {s.netShortage > 0 ? (
-                      <Badge variant="amber" className="font-mono-data">
+                      <Badge variant="amber" className="font-mono-data whitespace-nowrap">
                         <AlertTriangle className="w-3 h-3" />
                         NEED{" "}
                         {formatBaseQuantity(

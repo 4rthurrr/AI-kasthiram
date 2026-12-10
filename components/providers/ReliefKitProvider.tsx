@@ -354,7 +354,7 @@ export function ReliefKitProvider({ children }: { children: React.ReactNode }) {
 
         return {
           ok: true,
-          message: `Confirmed in Public Demo Sandbox (inventory v${nextVersion}).`,
+          message: `Confirmed in Sandbox (inventory v${nextVersion}).`,
         };
       },
       [mode, demoState, persistDemo]
@@ -457,7 +457,7 @@ export function ReliefKitProvider({ children }: { children: React.ReactNode }) {
 
         return {
           ok: true,
-          message: `Household ${code} confirmed in Public Demo Sandbox.`,
+          message: `Household ${code} confirmed in Sandbox.`,
         };
       },
       [mode, demoState, persistDemo]
@@ -634,7 +634,7 @@ export function ReliefKitProvider({ children }: { children: React.ReactNode }) {
 
         return {
           ok: true,
-          message: `Approved ${newKits.length} relief kit(s) & reserved stock in Public Demo Sandbox (v${nextVersion}).`,
+          message: `Approved ${newKits.length} relief kit(s) & reserved stock in Sandbox (v${nextVersion}).`,
         };
       },
       [mode, liveSnapshot, demoState, persistDemo]

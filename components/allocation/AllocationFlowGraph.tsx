@@ -69,12 +69,14 @@ function ProductNode({ data }: NodeProps<Node<ProductNodeData>>) {
 
       <div className="mt-1.5 flex items-center justify-between text-[11px] font-mono-data text-slate-600">
         <span>
-          Avail: <strong className="text-slate-900">{data.available}</strong>{" "}
+          Avail: <strong className="text-slate-900">{data.available}</strong> ×{" "}
           {data.unit}
         </span>
-        <span>
-          ({formatNumber(data.available * data.packageQty)} {data.baseUnit})
-        </span>
+        {!(data.packageQty === 1 && data.baseUnit.toLowerCase() === data.unit.toLowerCase()) && (
+          <span>
+            ({formatNumber(data.available * data.packageQty)} {data.baseUnit})
+          </span>
+        )}
       </div>
 
       <div className="mt-1.5 w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -112,7 +114,7 @@ function ProductNode({ data }: NodeProps<Node<ProductNodeData>>) {
 function HouseholdNode({ data }: NodeProps<Node<HouseholdNodeData>>) {
   return (
     <div
-      className={`w-[260px] rounded-xl border-2 bg-[#0B192C] text-white shadow-md px-3.5 py-2.5 ${
+      className={`w-[272px] rounded-xl border-2 bg-[#0B192C] text-white shadow-md px-3.5 py-2.5 ${
         data.isComplete ? "border-emerald-400" : "border-teal-500/80"
       }`}
     >
@@ -148,7 +150,7 @@ function HouseholdNode({ data }: NodeProps<Node<HouseholdNodeData>>) {
           {data.constraints.map((c, idx) => (
             <span
               key={idx}
-              className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/30 truncate max-w-[230px]"
+              className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/30 leading-snug"
             >
               {c}
             </span>
@@ -195,7 +197,7 @@ export function AllocationFlowGraph({
       return {
         id: `prod-${inv.productId}`,
         type: "productNode",
-        position: { x: 24, y: 20 + idx * 116 },
+        position: { x: 16, y: 12 + idx * 108 },
         data: {
           label: inv.productName,
           available: inv.availableStock,
@@ -223,7 +225,7 @@ export function AllocationFlowGraph({
       return {
         id: `hh-${hh.id}`,
         type: "householdNode",
-        position: { x: 560, y: 40 + idx * 160 },
+        position: { x: 600, y: 36 + idx * 172 },
         data: {
           code: hh.householdCode,
           size: hh.reportedHouseholdSize,
@@ -242,10 +244,16 @@ export function AllocationFlowGraph({
       .map((a) => {
         const isPartial = a.allocatedQuantity < a.outstandingDemand;
         const baseVal = formatNumber(a.allocatedQuantity * a.packageQuantity);
+        const shortUnit =
+          a.baseUnit === "packet"
+            ? "pkt"
+            : a.baseUnit === "piece"
+              ? "pcs"
+              : a.baseUnit;
         const label =
           a.packageQuantity === 1 && a.baseUnit === a.distributionUnit
-            ? `${a.allocatedQuantity} ${a.distributionUnit}`
-            : `${a.allocatedQuantity} (${baseVal} ${a.baseUnit})`;
+            ? `${a.allocatedQuantity} ${shortUnit}`
+            : `${baseVal} ${shortUnit}`;
 
         return {
           id: `edge-${a.requestLineId}`,
@@ -286,13 +294,13 @@ export function AllocationFlowGraph({
   }, [snapshot, simulation]);
 
   return (
-    <div className="w-full max-w-full h-[400px] sm:h-[540px] rounded-xl border border-slate-200 bg-slate-50 overflow-hidden relative">
+    <div className="w-full max-w-full h-[460px] sm:h-[580px] rounded-xl border border-slate-200 bg-slate-50 overflow-hidden relative">
       <ReactFlow
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
         fitView
-        fitViewOptions={{ padding: 0.14 }}
+        fitViewOptions={{ padding: 0.12 }}
         nodesDraggable={false}
         nodesConnectable={false}
         proOptions={{ hideAttribution: true }}

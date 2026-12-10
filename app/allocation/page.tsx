@@ -150,7 +150,7 @@ export default function AllocationCommandPage() {
           const errData = await res.json().catch(() => ({}));
           setBanner({
             type: "error",
-            text: `${errData.error ?? "Live Gemini agent failed."} You can retry or switch to Demo Sandbox.`,
+            text: `${errData.error ?? "Live Gemini agent failed."} You can retry or switch to Sandbox.`,
           });
           setActivePhase("IDLE");
           return;
@@ -236,7 +236,7 @@ export default function AllocationCommandPage() {
             } else if (ev.type === "error") {
               setBanner({
                 type: "error",
-                text: `${ev.message} You can retry or switch to Demo Sandbox.`,
+                text: `${ev.message} You can retry or switch to Sandbox.`,
               });
               setActivePhase("IDLE");
             }
@@ -295,7 +295,7 @@ export default function AllocationCommandPage() {
       setSelectedStrategy(recommendation.recommendedStrategyId);
       setActivePhase("DONE");
       setLiveStatusLine(
-        `Verified ${detailedSteps.length} real planning tools (Demo Sandbox · 0 Gemini quota)`
+        `Verified ${detailedSteps.length} real planning tools (Sandbox · 0 Gemini quota)`
       );
     } catch {
       setBanner({
@@ -415,10 +415,10 @@ export default function AllocationCommandPage() {
       <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="grid grid-cols-4 gap-2 flex-1">
           {[
-            { key: "INSPECT", num: "1", label: "Inspect Stock & Rules" },
-            { key: "SIMULATE", num: "2", label: "Simulate Strategies" },
-            { key: "AUDIT", num: "3", label: "Audit Invariants" },
-            { key: "DECIDE", num: "4", label: "Explain & Approve" },
+            { key: "INSPECT", num: "1", label: "Inspect Stock" },
+            { key: "SIMULATE", num: "2", label: "Compare Plans" },
+            { key: "AUDIT", num: "3", label: "Audit Rules" },
+            { key: "DECIDE", num: "4", label: "Approve Plan" },
           ].map((st, idx) => {
             const isComplete = phaseIdx > idx || activePhase === "DONE";
             const isCurrent = phaseIdx === idx && runningAgent;
@@ -479,7 +479,7 @@ export default function AllocationCommandPage() {
           <div className="flex items-center gap-2">
             {banner.type === "error" && mode === "LIVE" && (
               <Button size="sm" variant="outline" onClick={() => setMode("DEMO")}>
-                Use Demo Sandbox
+                Use Sandbox
               </Button>
             )}
             {banner.type === "success" && (

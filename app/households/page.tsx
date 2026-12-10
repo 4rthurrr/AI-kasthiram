@@ -76,6 +76,7 @@ export default function HouseholdsPage() {
   const [reqLines, setReqLines] = useState<EditableReqLine[]>([]);
   const [constraints, setConstraints] = useState<EditableConstraint[]>([]);
   const [incomingPublic, setIncomingPublic] = useState<LocalPublicSubmission[]>([]);
+  const [refreshingInbox, setRefreshingInbox] = useState(false);
   const [activeSubmissionId, setActiveSubmissionId] = useState<string | null>(null);
   const [pendingCustomItems, setPendingCustomItems] = useState<
     Array<{ label: string; quantity: number; unit: string; category?: string }>
@@ -85,9 +86,9 @@ export default function HouseholdsPage() {
     text: string;
   } | null>(null);
 
-  // Load pending flood-victim submissions from public /request portal
-  useEffect(() => {
-    async function loadInbox() {
+  async function loadPublicInbox() {
+    setRefreshingInbox(true);
+    try {
       if (mode === "LIVE") {
         try {
           const res = await fetch("/api/public-requests", { cache: "no-store" });
@@ -107,8 +108,15 @@ export default function HouseholdsPage() {
       } catch {
         setIncomingPublic([]);
       }
+    } finally {
+      setRefreshingInbox(false);
     }
-    void loadInbox();
+  }
+
+  // Load pending flood-victim submissions from public /request portal
+  useEffect(() => {
+    void loadPublicInbox();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
   function loadPublicSubmissionIntoEditor(sub: LocalPublicSubmission) {
@@ -371,7 +379,7 @@ export default function HouseholdsPage() {
         if (!res.ok) {
           setFeedback({
             type: "error",
-            text: `${data.error ?? "Live extraction failed."} Try Public Demo Mode or load a recorded multilingual sample.`,
+            text: `${data.error ?? "Live extraction failed."} Switch to Sandbox or load a multilingual sample.`,
           });
           return;
         }
@@ -386,7 +394,44 @@ export default function HouseholdsPage() {
         return;
       }
 
-      // Public Demo Mode smart sample match
+      // Sandbox Mode: STILL run live quota-protected Gemini on real typed text or voice recordings!
+      if (rawText.trim() || (mediaFile && mediaFile.mimeType.startsWith("audio/"))) {
+        try {
+          const res = await fetch("/api/public-ai-extract", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              text: rawText.trim() || undefined,
+              audioBase64: mediaFile?.mimeType.startsWith("audio/") ? mediaFile.base64 : undefined,
+              audioMimeType: mediaFile?.mimeType.startsWith("audio/") ? mediaFile.mimeType : undefined,
+              languageHint: /[\u0D80-\u0DFF]/.test(rawText)
+                ? "si"
+                : /[\u0B80-\u0BFF]/.test(rawText)
+                  ? "ta"
+                  : "en",
+            }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            applyExtraction(data.extraction, {
+              mode: data.mode === "LIVE_GEMINI" ? "LIVE_GEMINI" : "RECORDED_DEMO",
+              modelId: data.modelId,
+            });
+            setFeedback({
+              type: data.mode === "LIVE_GEMINI" ? "success" : "info",
+              text:
+                data.mode === "LIVE_GEMINI"
+                  ? `Live Gemini (${data.modelId}) extracted ${data.extraction.requestedItems.length} item(s) in ${data.durationMs} ms. Review and approve constraints below.`
+                  : `Parsed ${data.extraction.requestedItems.length} item(s) with offline fallback parser. Review and approve constraints below.`,
+            });
+            return;
+          }
+        } catch {
+          // Fall through cleanly to local sample match
+        }
+      }
+
+      // Offline fallback sample match
       if (rawText.includes("අපේ") || rawText.includes("හාල්") || rawText.includes("වතුර")) {
         loadRecordedSample("SINHALA");
       } else if (rawText.includes("அரிசி") || rawText.includes("குடிநீர்")) {
@@ -442,6 +487,7 @@ export default function HouseholdsPage() {
         }
         setReqLines([]);
         setConstraints([]);
+        setPendingCustomItems([]);
         setRawText("");
         setMediaFile(null);
         setHouseholdCode(`HH-${String.fromCharCode(66 + snapshot.households.length)}`);
@@ -471,12 +517,23 @@ export default function HouseholdsPage() {
               Incoming Flood-Victim Mobile Requests ({incomingPublic.length} Pending Review)
             </h2>
           </div>
-          <Link
-            href="/request"
-            className="text-xs font-semibold text-teal-700 hover:underline"
-          >
-            Open Public Victim Request Portal (/request) →
-          </Link>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void loadPublicInbox()}
+              disabled={refreshingInbox}
+            >
+              {refreshingInbox ? "Refreshing..." : "Refresh Inbox"}
+            </Button>
+            <Link
+              href="/request"
+              className="text-xs font-semibold text-teal-700 hover:underline"
+            >
+              Family Portal (/request) →
+            </Link>
+          </div>
         </div>
 
         {incomingPublic.length === 0 ? (
@@ -571,7 +628,7 @@ export default function HouseholdsPage() {
           <span>{feedback.text}</span>
           {feedback.type === "error" && mode === "LIVE" && (
             <Button size="sm" variant="outline" onClick={() => setMode("DEMO")}>
-              Switch to Public Demo Mode
+              Switch to Sandbox
             </Button>
           )}
         </div>
@@ -671,9 +728,7 @@ export default function HouseholdsPage() {
             <Sparkles className="w-4 h-4 text-teal-300" />
             {extracting
               ? "Extracting Multilingual Needs..."
-              : mode === "LIVE"
-                ? "Extract with Gemini AI"
-                : "Preview Sample Extraction"}
+              : "Extract with Gemini AI"}
           </Button>
 
           {extractionMeta && (
@@ -743,7 +798,7 @@ export default function HouseholdsPage() {
               </h2>
               <p className="text-xs text-slate-500">
                 Gemini never assigns priority autonomously — coordinator
-                controls priority tier (1=highest, 5=lowest).
+                controls priority tier (1=elevated, 3=secondary).
               </p>
             </div>
             <Button
@@ -822,7 +877,7 @@ export default function HouseholdsPage() {
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                Coordinator Priority (1-5)
+                Coordinator Priority (1–3)
               </label>
               <select
                 value={approvedPriority}
@@ -1003,8 +1058,8 @@ export default function HouseholdsPage() {
               {saving
                 ? "Saving..."
                 : mode === "LIVE"
-                  ? "Confirm & Save to Supabase"
-                  : "Confirm into Demo Sandbox"}
+                  ? "Confirm & Save Household"
+                  : "Confirm & Save to Sandbox"}
             </Button>
           </div>
         </Card>
@@ -1035,8 +1090,8 @@ export default function HouseholdsPage() {
                       <span className="font-sans truncate pr-2">
                         {p?.name.split(" (")[0] ?? "Item"}
                       </span>
-                      <span>
-                        {r.requestedQuantity} {r.distributionUnit}
+                      <span className="shrink-0">
+                        {r.requestedQuantity} × {r.distributionUnit}
                       </span>
                     </li>
                   );

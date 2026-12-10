@@ -9,7 +9,7 @@ import { Badge, Button, Card } from "@/components/ui/primitives";
 
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   email_not_allowlisted:
-    "Your Google account is not on the authorized Team HTTP 503 allowlist for live database mutations. Please continue in Public Demo Mode (full functionality, isolated sandbox).",
+    "Your Google account is not on the authorized station allowlist for live database mutations. Please continue in Sandbox Mode (full functionality, isolated locally).",
   oauth_exchange_failed:
     "OAuth 2.0 code exchange failed. Verify Google provider credentials and callback URL in Supabase Auth.",
   missing_oauth_code:
@@ -133,7 +133,7 @@ function AuthPageContent() {
             </div>
             <div>
               <span className="font-semibold">Current Mode:</span>{" "}
-              {mode === "LIVE" ? "Live Operational Mode" : "Public Demo Mode"}
+              {mode === "LIVE" ? "Live Operational Mode" : "Sandbox Mode"}
             </div>
           </div>
 
@@ -154,7 +154,7 @@ function AuthPageContent() {
                 router.push("/allocation");
               }}
             >
-              Use Public Demo Sandbox
+              Use Sandbox Mode
             </Button>
             <Button variant="danger" onClick={() => void signOut()}>
               Sign Out

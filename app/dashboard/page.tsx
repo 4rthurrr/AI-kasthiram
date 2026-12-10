@@ -57,21 +57,21 @@ export default function DashboardPage() {
             Live stock, family requests, active relief kits, and shortages ({mode === "LIVE" ? "Supabase Live" : "Sandbox"}).
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link href="/donations">
-            <Button variant="outline" size="sm">
+            <Button variant="outline" size="sm" className="whitespace-nowrap">
               + Intake Donation
             </Button>
           </Link>
           <Link href="/households">
-            <Button variant="outline" size="sm">
+            <Button variant="outline" size="sm" className="whitespace-nowrap">
               + Add Household
             </Button>
           </Link>
           <Link href="/allocation">
-            <Button variant="primary" size="sm">
+            <Button variant="primary" size="sm" className="whitespace-nowrap">
               <GitFork className="w-4 h-4" />
-              Open Allocation Command
+              Open AI Allocation
               <ArrowRight className="w-3.5 h-3.5" />
             </Button>
           </Link>
@@ -86,7 +86,7 @@ export default function DashboardPage() {
             AI Relief Workflow
           </div>
           <span className="text-[11px] font-mono-data text-slate-400">
-            {health.liveAiConfigured ? health.modelId : "Sandbox"} · Human approval required
+            {mode === "LIVE" && health.liveAiConfigured ? health.modelId : "Sandbox"} · Human approval required
           </span>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">

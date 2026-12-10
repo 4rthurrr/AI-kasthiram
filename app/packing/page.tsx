@@ -83,10 +83,10 @@ export default function PackingStationPage() {
           </p>
         </div>
 
-        <Link href="/allocation">
-          <Button variant="navy" size="sm">
+        <Link href="/allocation" className="shrink-0">
+          <Button variant="navy" size="sm" className="whitespace-nowrap">
             <GitFork className="w-4 h-4 text-teal-300" />
-            Generate New Kits in Allocation Command
+            Generate New Kits in AI Allocation
           </Button>
         </Link>
       </div>
@@ -127,13 +127,13 @@ export default function PackingStationPage() {
             No Approved Relief Kits Yet
           </h2>
           <p className="text-xs text-slate-500 max-w-md mx-auto">
-            Go to the Agentic Allocation Command Center, review the validated
-            strategy, and click <strong>Approve & Reserve Kits</strong> to
-            generate personalized household packing slips here.
+            Go to <strong>AI Allocation</strong>, review the validated strategy,
+            and click <strong>Approve &amp; Reserve Kits</strong> to generate
+            personalized family packing slips and scannable QR labels here.
           </p>
           <div className="pt-2">
             <Link href="/allocation">
-              <Button variant="primary">Open Allocation Command Center</Button>
+              <Button variant="primary">Open AI Allocation</Button>
             </Link>
           </div>
         </Card>

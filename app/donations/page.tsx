@@ -52,7 +52,22 @@ interface EditableIntakeRow {
   uncertainty: "LOW" | "MEDIUM" | "HIGH";
   missingInformation: string[];
   rejected: boolean;
+  isOffCatalog?: boolean;
   boundingBox?: DonationDetectedItem["boundingBox"];
+}
+
+/**
+ * HTML5 <input type="date"> requires strict YYYY-MM-DD format.
+ * Normalizes month-only ("2027-06") or year-only ("2027") expiry values from Gemini
+ * so they always display cleanly instead of rendering blank.
+ */
+function normalizeExpiryForDateInput(raw: string | null | undefined): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  if (/^\d{4}-\d{2}$/.test(trimmed)) return `${trimmed}-01`;
+  if (/^\d{4}$/.test(trimmed)) return `${trimmed}-12-31`;
+  return "";
 }
 
 async function compressImageToJpegBase64(file: File): Promise<{
@@ -168,22 +183,28 @@ export default function DonationsIntakePage() {
     };
   }, []);
 
-  function matchProductId(name: string, category: string, tag: string | null): string {
+  function matchProduct(
+    name: string,
+    category: string,
+    tag: string | null
+  ): { productId: string; matched: boolean } {
     const lower = name.toLowerCase();
     const byTag = tag
       ? snapshot.products.find((p) => p.compatibilityTag === tag)
       : undefined;
-    if (byTag) return byTag.id;
+    if (byTag) return { productId: byTag.id, matched: true };
 
     const byName = snapshot.products.find(
       (p) =>
         p.name.toLowerCase().includes(lower) ||
         lower.includes(p.name.toLowerCase().split(" ")[0])
     );
-    if (byName) return byName.id;
+    if (byName) return { productId: byName.id, matched: true };
 
     const byCat = snapshot.products.find((p) => p.category === category);
-    return byCat?.id ?? snapshot.products[0]?.id ?? "";
+    if (byCat) return { productId: byCat.id, matched: true };
+
+    return { productId: snapshot.products[0]?.id ?? "", matched: false };
   }
 
   function populateRowsFromExtraction(
@@ -222,12 +243,13 @@ export default function DonationsIntakePage() {
     const grouped = new Map<string, EditableIntakeRow & { detectionCount: number }>();
 
     items.forEach((item, idx) => {
-      const matchedProductId = matchProductId(
+      const { productId: matchedProductId, matched } = matchProduct(
         item.productName,
         item.normalizedCategory,
         item.compatibilityTag
       );
-      const groupKey = `${matchedProductId}|${item.observableCondition}|${item.visibleExpiry ?? ""}|${item.productName.toLowerCase().trim()}`;
+      const normalizedExpiry = normalizeExpiryForDateInput(item.visibleExpiry);
+      const groupKey = `${matchedProductId}|${item.observableCondition}|${normalizedExpiry}|${item.productName.toLowerCase().trim()}`;
       const existing = grouped.get(groupKey);
       if (existing) {
         existing.detectedQuantity += item.visibleQuantity;
@@ -251,13 +273,14 @@ export default function DonationsIntakePage() {
           detectedQuantity: item.visibleQuantity,
           confirmedQuantity: item.visibleQuantity,
           conditionStatus: item.observableCondition,
-          expiryDate: item.visibleExpiry ?? "",
+          expiryDate: normalizedExpiry,
           sourceEvidence: item.sourceObservation,
           uncertainty: item.uncertainty,
           missingInformation: item.missingInformation,
           rejected:
             item.observableCondition === "EXPIRED" ||
             item.observableCondition === "DAMAGED",
+          isOffCatalog: !matched,
           boundingBox: item.boundingBox,
           detectionCount: 1,
         });
@@ -536,6 +559,9 @@ export default function DonationsIntakePage() {
       });
       if (res.ok) {
         setSubmissionId(`DON-${Date.now()}`);
+        setRows([]);
+        setDetectedBoxes([]);
+        setFreehandText("");
       }
     } finally {
       setConfirming(false);
@@ -573,7 +599,7 @@ export default function DonationsIntakePage() {
           <span>{feedback.text}</span>
           {feedback.type === "error" && mode === "LIVE" && (
             <Button size="sm" variant="outline" onClick={() => setMode("DEMO")}>
-              Switch to Public Demo Mode
+              Switch to Sandbox
             </Button>
           )}
         </div>
@@ -902,6 +928,9 @@ export default function DonationsIntakePage() {
                       <span className="text-xs text-slate-500">
                         Detected: {row.detectedQuantity} × {row.detectedName}
                       </span>
+                      {row.isOffCatalog && (
+                        <Badge variant="amber">Off-Catalog — Verify Mapping</Badge>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 cursor-pointer">
@@ -1066,8 +1095,8 @@ export default function DonationsIntakePage() {
                   {confirming
                     ? "Committing Batch..."
                     : mode === "LIVE"
-                      ? "Confirm & Persist to Supabase"
-                      : "Confirm into Demo Sandbox"}
+                      ? "Confirm & Save to Stock"
+                      : "Confirm & Add to Sandbox Stock"}
                 </Button>
               </div>
             </div>

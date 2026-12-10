@@ -676,16 +676,17 @@ export function buildRecordedAppealFromShortages(
   }>,
   centreName: string
 ): MultilingualAppealResponse {
+  const cleanCentreName = centreName.replace(/\s*\(Synthetic Demo\)/i, "");
   const active = shortages.filter((s) => s.netShortage > 0);
   if (active.length === 0) {
     return {
-      english: `${centreName}: All currently confirmed household requirements are covered by verified inventory. Thank you to all donors — no urgent product shortages remain at this moment.`,
-      sinhala: `${centreName}: දැනට තහවුරු කර ඇති සියලුම පවුල් අවශ්‍යතා සඳහා ප්‍රමාණවත් තොග පවතී. සියලුම පරිත්‍යාගශීලීන්ට ස්තූතියි — මේ මොහොතේ හදිසි හිඟයක් නොමැත.`,
-      tamil: `${centreName}: தற்போது உறுதிப்படுத்தப்பட்ட அனைத்து குடும்பத் தேவைகளுக்கும் போதுமான பொருட்கள் உள்ளன. அனைத்து நன்கொடையாளர்களுக்கும் நன்றி — தற்போது அவசரப் பற்றாக்குறை இல்லை.`,
+      english: `${cleanCentreName}: All currently confirmed household requirements are covered by verified inventory. Thank you to all donors — no urgent product shortages remain at this moment.`,
+      sinhala: `${cleanCentreName}: දැනට තහවුරු කර ඇති සියලුම පවුල් අවශ්‍යතා සඳහා ප්‍රමාණවත් තොග පවතී. සියලුම පරිත්‍යාගශීලීන්ට ස්තූතියි — මේ මොහොතේ හදිසි හිඟයක් නොමැත.`,
+      tamil: `${cleanCentreName}: தற்போது உறுதிப்படுத்தப்பட்ட அனைத்து குடும்பத் தேவைகளுக்கும் போதுமான பொருட்கள் உள்ளன. அனைத்து நன்கொடையாளர்களுக்கும் நன்றி — தற்போது அவசரப் பற்றாக்குறை இல்லை.`,
       verifiedShortagesCited: ["0 unmet product shortages"],
       safetyDisclaimer:
-        "Generated from verified ledger shortage totals (Public Demo Mode). Review before sharing externally.",
-      modelId: "recorded-deterministic-template",
+        "Generated from verified ledger shortage totals (Sandbox). Review before sharing externally.",
+      modelId: "Sandbox Template",
       mode: "RECORDED_DEMO",
     };
   }
@@ -696,21 +697,21 @@ export function buildRecordedAppealFromShortages(
   );
   const linesSi = active.map(
     (s) =>
-      `• ${s.productName}: ${s.netShortage} (${s.distributionUnit}) — මුළු ${Number((s.netShortage * s.packageQuantity).toFixed(2))} ${s.baseUnit}`
+      `• ${s.productName}: ${s.netShortage} × ${s.distributionUnit} — මුළු ${Number((s.netShortage * s.packageQuantity).toFixed(2))} ${s.baseUnit}`
   );
   const linesTa = active.map(
     (s) =>
-      `• ${s.productName}: ${s.netShortage} (${s.distributionUnit}) — மொத்தம் ${Number((s.netShortage * s.packageQuantity).toFixed(2))} ${s.baseUnit}`
+      `• ${s.productName}: ${s.netShortage} × ${s.distributionUnit} — மொத்தம் ${Number((s.netShortage * s.packageQuantity).toFixed(2))} ${s.baseUnit}`
   );
 
   return {
-    english: `Urgent Verified Supply Needs — ${centreName}\n\nBased on confirmed household requests and current verified inventory, we currently need:\n${linesEn.join("\n")}\n\nPlease donate only sealed, unexpired items matching the exact units above so volunteers can pack household relief kits immediately.`,
-    sinhala: `හදිසි තහවුරු කළ ආධාර අවශ්‍යතා — ${centreName}\n\nතහවුරු කළ පවුල් ඉල්ලීම් සහ පවතින තොග අනුව, අපට දැනට අවශ්‍ය වන්නේ:\n${linesSi.join("\n")}\n\nස්වේච්ඡා සේවකයන්ට වහාම සහන මලු සකස් කළ හැකි වන පරිදි මුද්‍රා තැබූ, කල් ඉකුත් නොවූ භාණ්ඩ පමණක් පරිත්‍යාග කරන්න.`,
-    tamil: `அவசர உறுதிப்படுத்தப்பட்ட உதவித் தேவைகள் — ${centreName}\n\nஉறுதிப்படுத்தப்பட்ட குடும்பக் கோரிக்கைகள் மற்றும் தற்போதைய இருப்பின் அடிப்படையில், எங்களுக்குத் தற்போது தேவைப்படுவது:\n${linesTa.join("\n")}\n\nதன்னார்வலர்கள் உடனடியாக நிவாரணப் பொதிகளைத் தயாரிக்க, சீல் செய்யப்பட்ட மற்றும் காலாவதியாகாத பொருட்களை மட்டும் வழங்குமாறு கேட்டுக்கொள்கிறோம்.`,
+    english: `Urgent Verified Supply Needs — ${cleanCentreName}\n\nBased on confirmed household requests and current verified inventory, we currently need:\n${linesEn.join("\n")}\n\nPlease donate only sealed, unexpired items matching the exact units above so volunteers can pack household relief kits immediately.`,
+    sinhala: `හදිසි තහවුරු කළ ආධාර අවශ්‍යතා — ${cleanCentreName}\n\nතහවුරු කළ පවුල් ඉල්ලීම් සහ පවතින තොග අනුව, අපට දැනට අවශ්‍ය වන්නේ:\n${linesSi.join("\n")}\n\nස්වේච්ඡා සේවකයන්ට වහාම සහන මලු සකස් කළ හැකි වන පරිදි මුද්‍රා තැබූ, කල් ඉකුත් නොවූ භාණ්ඩ පමණක් පරිත්‍යාග කරන්න.`,
+    tamil: `அவசர உறுதிப்படுத்தப்பட்ட உதவித் தேவைகள் — ${cleanCentreName}\n\nஉறுதிப்படுத்தப்பட்ட குடும்பக் கோரிக்கைகள் மற்றும் தற்போதைய இருப்பின் அடிப்படையில், எங்களுக்குத் தற்போது தேவைப்படுவது:\n${linesTa.join("\n")}\n\nதன்னார்வலர்கள் உடனடியாக நிவாரணப் பொதிகளைத் தயாரிக்க, சீல் செய்யப்பட்ட மற்றும் காலாவதியாகாத பொருட்களை மட்டும் வழங்குமாறு கேட்டுக்கொள்கிறோம்.`,
     verifiedShortagesCited: linesEn,
     safetyDisclaimer:
-      "Public Demo Mode template built strictly from verified shortage figures. Authenticate in Live Mode to generate contextual multilingual copy via Gemini.",
-    modelId: "recorded-deterministic-template",
+      "Sandbox template built strictly from verified shortage figures. Sign in to Live Mode to generate contextual multilingual copy via Gemini.",
+    modelId: "Sandbox Template",
     mode: "RECORDED_DEMO",
   };
 }
