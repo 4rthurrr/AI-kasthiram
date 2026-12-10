@@ -1,12 +1,16 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Camera,
   CheckCircle2,
   FileImage,
+  Loader2,
+  Mic,
   Plus,
   Sparkles,
+  Square,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -15,6 +19,26 @@ import { RECORDED_DONATION_FIXTURE } from "@/lib/demo/fixtures";
 import type { DonationDetectedItem } from "@/lib/schemas/ai";
 import type { ConditionStatus } from "@/lib/schemas/domain";
 import { Badge, Button, Card } from "@/components/ui/primitives";
+
+type IntakeTab = "voice_text" | "photo";
+
+const DONATION_SAMPLE_NOTES = [
+  {
+    id: "singlish",
+    label: "Singlish Van Drop-Off",
+    text: "Kelaniya temple van eken 12L drinking water (24 bottles, exp 2027-06), white rice 1kg packets 10k, cream cracker biscuits 8 packets, saban 6 bars, saha size M pampers 16 pieces genawa. Biscuit packets 2k torn/damaged.",
+  },
+  {
+    id: "sinhala",
+    label: "සිංහල පරිත්‍යාගය",
+    text: "පරිත්‍යාගශීලීන් විසින් 500ml වතුර බෝතල් 16ක් (කල් ඉකුත් වීම 2027-08), සම්බා හාල් 1kg පැකට් 12ක්, බිස්කට් පැකට් 6ක් සහ සබන් කැට 8ක් ගෙනත් දුන්නා.",
+  },
+  {
+    id: "english",
+    label: "English Carton List",
+    text: "Received 8 sealed 500ml water bottles (exp 2027-06-30), 6 packets cream cracker biscuits, 4 bars antiseptic soap, and 12 Size M infant diapers.",
+  },
+];
 
 interface EditableIntakeRow {
   localId: string;
@@ -104,6 +128,14 @@ export default function DonationsIntakePage() {
   const { mode, snapshot, confirmDonationBatch, setMode } = useReliefKit();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [intakeTab, setIntakeTab] = useState<IntakeTab>("voice_text");
+  const [freehandText, setFreehandText] = useState("");
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [imageMime, setImageMime] = useState<string>("image/jpeg");
@@ -129,6 +161,12 @@ export default function DonationsIntakePage() {
     type: "success" | "error" | "info";
     text: string;
   } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
 
   function matchProductId(name: string, category: string, tag: string | null): string {
     const lower = name.toLowerCase();
@@ -284,50 +322,30 @@ export default function DonationsIntakePage() {
     }
   }
 
-  async function handleAnalyzePhoto() {
+  async function runAiDonationExtraction(payload: {
+    text?: string;
+    audioBase64?: string;
+    audioMimeType?: string;
+    base64Data?: string;
+    mimeType?: string;
+  }) {
     setFeedback(null);
     setAnalyzing(true);
     try {
-      // Ensure we have a real photograph (load the real sample photo if none selected yet)
-      let activeBase64 = imageBase64;
-      let activeMime = imageMime;
-      if (!activeBase64) {
-        try {
-          const rasterized = await rasterizeImageUrlToJpegBase64(
-            "/sample-donation-photo.jpg"
-          );
-          setPreviewUrl(rasterized.dataUrl);
-          setImageBase64(rasterized.base64);
-          setImageMime(rasterized.mimeType);
-          activeBase64 = rasterized.base64;
-          activeMime = rasterized.mimeType;
-        } catch {
-          setFeedback({
-            type: "error",
-            text: "Upload or capture a physical donation photograph first.",
-          });
-          return;
-        }
-      }
-
-      // ALWAYS run real Google Gemini Vision on uploaded/loaded photos!
-      // Live Mode uses authenticated /api/ai/donations; Sandbox uses quota-protected read-only /api/public-ai-donations.
       const endpoint =
         mode === "LIVE" ? "/api/ai/donations" : "/api/public-ai-donations";
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          base64Data: activeBase64,
-          mimeType: activeMime,
-          volunteerNote,
+          ...payload,
+          volunteerNote: volunteerNote.trim() || undefined,
         }),
       });
       const data = await res.json();
 
       if (!res.ok) {
-        // NEVER silently show fake "8 water bottles & biscuits" over a user's own real photograph!
-        if (mode === "DEMO" && !previewUrl?.startsWith("data:image/jpeg") && res.status === 429) {
+        if (mode === "DEMO" && payload.base64Data && !previewUrl?.startsWith("data:image/jpeg") && res.status === 429) {
           populateRowsFromExtraction(RECORDED_DONATION_FIXTURE.items, {
             mode: "RECORDED_DEMO",
             modelId: "sample-vision-output (Offline Fallback)",
@@ -340,7 +358,7 @@ export default function DonationsIntakePage() {
           type: "error",
           text:
             data.error ??
-            "Live Gemini Vision could not analyze this photo right now. You can retry or add items manually on the right.",
+            "Live Gemini could not extract donations right now. Retry or add items manually on the right.",
         });
         return;
       }
@@ -358,11 +376,118 @@ export default function DonationsIntakePage() {
       });
       setFeedback({
         type: "success",
-        text: `Live Gemini Vision (${data.modelId}) detected ${totalUnits} visible unit(s) across ${rawCount} detection(s) in ${data.durationMs} ms. Review and confirm below.`,
+        text: `Live Gemini (${data.modelId}) extracted ${totalUnits} unit(s) across ${rawCount} line(s) in ${data.durationMs} ms. Review and confirm below.`,
       });
     } finally {
       setAnalyzing(false);
     }
+  }
+
+  async function toggleVoiceRecording() {
+    setFeedback(null);
+    if (recording && recorderRef.current) {
+      recorderRef.current.stop();
+      setRecording(false);
+      if (timerRef.current) clearInterval(timerRef.current);
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/webm")
+          ? "audio/webm"
+          : "audio/mp4";
+
+      const recorder = new MediaRecorder(stream, { mimeType });
+      chunksRef.current = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((tr) => tr.stop());
+        const blob = new Blob(chunksRef.current, { type: mimeType });
+        if (blob.size > 1_800_000) {
+          setFeedback({
+            type: "error",
+            text: "Voice note exceeded 1.8 MB. Please keep recordings under 25 seconds.",
+          });
+          return;
+        }
+        const buf = await blob.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let binary = "";
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        const audioBase64 = btoa(binary);
+        await runAiDonationExtraction({
+          audioBase64,
+          audioMimeType: mimeType,
+          text: freehandText.trim() || undefined,
+        });
+      };
+
+      recorderRef.current = recorder;
+      recorder.start();
+      setRecording(true);
+      setRecordSeconds(0);
+
+      timerRef.current = setInterval(() => {
+        setRecordSeconds((sec) => {
+          if (sec + 1 >= 25) {
+            recorder.stop();
+            setRecording(false);
+            if (timerRef.current) clearInterval(timerRef.current);
+            return 25;
+          }
+          return sec + 1;
+        });
+      }, 1000);
+    } catch {
+      setFeedback({
+        type: "error",
+        text: "Microphone unavailable in this browser. Type your donation list below or tap one of the quick samples.",
+      });
+    }
+  }
+
+  async function handleAnalyzeText() {
+    if (!freehandText.trim()) {
+      setFeedback({
+        type: "error",
+        text: "Speak a voice note or type the donated items first.",
+      });
+      return;
+    }
+    await runAiDonationExtraction({ text: freehandText.trim() });
+  }
+
+  async function handleAnalyzePhoto() {
+    let activeBase64 = imageBase64;
+    let activeMime = imageMime;
+    if (!activeBase64) {
+      try {
+        const rasterized = await rasterizeImageUrlToJpegBase64(
+          "/sample-donation-photo.jpg"
+        );
+        setPreviewUrl(rasterized.dataUrl);
+        setImageBase64(rasterized.base64);
+        setImageMime(rasterized.mimeType);
+        activeBase64 = rasterized.base64;
+        activeMime = rasterized.mimeType;
+      } catch {
+        setFeedback({
+          type: "error",
+          text: "Upload or capture a physical donation photograph first.",
+        });
+        return;
+      }
+    }
+
+    await runAiDonationExtraction({
+      base64Data: activeBase64,
+      mimeType: activeMime,
+    });
   }
 
   function handleAddManualRow() {
@@ -425,7 +550,7 @@ export default function DonationsIntakePage() {
             Donation Intake
           </h1>
           <p className="text-sm text-slate-600 mt-0.5">
-            Upload a supply photo, let Gemini count and check expiry dates, then verify before adding to stock.
+            Speak a voice note or type donated items in Sinhala, Tamil, Singlish, or English — or attach an optional photo — then verify before committing to stock.
           </p>
         </div>
 
@@ -455,114 +580,234 @@ export default function DonationsIntakePage() {
       )}
 
       <div className="grid lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Upload & Preview */}
+        {/* Left: Primary Voice & Freehand Text Intake + Optional Photo Tab */}
         <Card className="lg:col-span-5 p-5 space-y-4">
-          <h2 className="font-bold text-slate-900 text-sm">
-            1. Physical Table Photograph / Camera Capture
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-bold text-slate-900 text-sm">
+              1. Log Incoming Donations
+            </h2>
+            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setIntakeTab("voice_text")}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                  intakeTab === "voice_text"
+                    ? "bg-[#0B192C] text-white"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Mic className="w-3.5 h-3.5" />
+                Voice &amp; Text
+              </button>
+              <button
+                type="button"
+                onClick={() => setIntakeTab("photo")}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                  intakeTab === "photo"
+                    ? "bg-[#0B192C] text-white"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Camera className="w-3.5 h-3.5" />
+                Photo (Optional)
+              </button>
+            </div>
+          </div>
 
-          <div
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              void handleFileSelect(e.dataTransfer.files?.[0]);
-            }}
-            onClick={() => fileInputRef.current?.click()}
-            className="border-2 border-dashed border-slate-300 hover:border-teal-500 rounded-xl p-6 text-center cursor-pointer transition-colors bg-slate-50/70"
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              capture="environment"
-              className="hidden"
-              onChange={(e) => void handleFileSelect(e.target.files?.[0])}
-            />
-            {previewUrl ? (
-              <div className="relative inline-block max-w-full">
-                <img
-                  src={previewUrl}
-                  alt="Uploaded physical donation preview"
-                  className="block max-w-full max-h-72 w-auto h-auto rounded-lg border border-slate-200 bg-white"
+          {intakeTab === "voice_text" ? (
+            <div className="space-y-3.5">
+              {/* Big Primary Voice Note Recorder */}
+              <button
+                type="button"
+                disabled={analyzing}
+                onClick={() => void toggleVoiceRecording()}
+                className={`w-full py-3.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2.5 transition-all cursor-pointer shadow-xs ${
+                  recording
+                    ? "bg-rose-600 hover:bg-rose-500 text-white ring-4 ring-rose-500/20"
+                    : "bg-teal-600 hover:bg-teal-700 text-white"
+                }`}
+              >
+                {recording ? (
+                  <>
+                    <Square className="w-4 h-4 fill-current animate-pulse" />
+                    <span>Stop &amp; Extract Voice Note ({recordSeconds}s / 25s)</span>
+                  </>
+                ) : (
+                  <>
+                    <Mic className="w-4 h-4" />
+                    <span>Tap to Speak Donation List (EN · සිං · தமி · Singlish)</span>
+                  </>
+                )}
+              </button>
+
+              {/* Freehand Multilingual Text Area */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Or type freehand donation list:
+                </label>
+                <textarea
+                  rows={4}
+                  value={freehandText}
+                  onChange={(e) => setFreehandText(e.target.value)}
+                  placeholder="e.g., Donor van brought 24 x 500ml water bottles (exp 2027-06), 10 kg rice, 8 biscuit packets (2 torn/damaged), 6 soap bars, and 16 Size M diapers..."
+                  className="w-full p-3 rounded-xl border border-slate-300 text-xs sm:text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
-                {/* Pixel-accurate Gemini Vision bounding-box overlays */}
-                {detectedBoxes.map((b) => (
-                  <div
-                    key={b.id}
-                    style={{
-                      top: `${b.box.ymin / 10}%`,
-                      left: `${b.box.xmin / 10}%`,
-                      height: `${(b.box.ymax - b.box.ymin) / 10}%`,
-                      width: `${(b.box.xmax - b.box.xmin) / 10}%`,
-                    }}
-                    className="absolute border-2 border-teal-400 bg-teal-500/15 rounded pointer-events-none"
-                  >
-                    <span className="bg-[#0B192C]/90 text-teal-300 text-[10px] font-mono-data px-1 py-0.5 rounded-br leading-none inline-block">
-                      {b.label}
-                    </span>
+              </div>
+
+              {/* 1-Tap Quick Samples */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Quick sample drop-offs:
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {DONATION_SAMPLE_NOTES.map((sample) => (
+                    <button
+                      key={sample.id}
+                      type="button"
+                      disabled={analyzing}
+                      onClick={() => {
+                        setFreehandText(sample.text);
+                        void runAiDonationExtraction({ text: sample.text });
+                      }}
+                      className="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-teal-50 text-slate-700 hover:text-teal-800 border border-slate-200 hover:border-teal-300 transition-colors cursor-pointer"
+                    >
+                      {sample.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <Button
+                variant="navy"
+                className="w-full"
+                onClick={() => void handleAnalyzeText()}
+                disabled={analyzing || !freehandText.trim()}
+              >
+                {analyzing ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-teal-300" />
+                    Extracting with Gemini AI...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4 text-teal-300" />
+                    Extract Donations with Gemini AI
+                  </>
+                )}
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-3.5">
+              <div
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  void handleFileSelect(e.dataTransfer.files?.[0]);
+                }}
+                onClick={() => fileInputRef.current?.click()}
+                className="border-2 border-dashed border-slate-300 hover:border-teal-500 rounded-xl p-6 text-center cursor-pointer transition-colors bg-slate-50/70"
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => void handleFileSelect(e.target.files?.[0])}
+                />
+                {previewUrl ? (
+                  <div className="relative inline-block max-w-full">
+                    <img
+                      src={previewUrl}
+                      alt="Uploaded physical donation preview"
+                      className="block max-w-full max-h-72 w-auto h-auto rounded-lg border border-slate-200 bg-white"
+                    />
+                    {/* Pixel-accurate Gemini Vision bounding-box overlays */}
+                    {detectedBoxes.map((b) => (
+                      <div
+                        key={b.id}
+                        style={{
+                          top: `${b.box.ymin / 10}%`,
+                          left: `${b.box.xmin / 10}%`,
+                          height: `${(b.box.ymax - b.box.ymin) / 10}%`,
+                          width: `${(b.box.xmax - b.box.xmin) / 10}%`,
+                        }}
+                        className="absolute border-2 border-teal-400 bg-teal-500/15 rounded pointer-events-none"
+                      >
+                        <span className="bg-[#0B192C]/90 text-teal-300 text-[10px] font-mono-data px-1 py-0.5 rounded-br leading-none inline-block">
+                          {b.label}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                ) : (
+                  <div className="space-y-2 py-4">
+                    <div className="w-12 h-12 rounded-full bg-teal-50 text-teal-700 mx-auto flex items-center justify-center">
+                      <Upload className="w-6 h-6" />
+                    </div>
+                    <div className="text-sm font-semibold text-slate-800">
+                      Drop donation photo or tap smartphone camera
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      Optional visual check — automatically compressed to JPEG. Raw photos are not permanently stored.
+                    </p>
+                  </div>
+                )}
               </div>
-            ) : (
-              <div className="space-y-2 py-4">
-                <div className="w-12 h-12 rounded-full bg-teal-50 text-teal-700 mx-auto flex items-center justify-center">
-                  <Upload className="w-6 h-6" />
-                </div>
-                <div className="text-sm font-semibold text-slate-800">
-                  Drop donation photo or tap smartphone camera
-                </div>
-                <p className="text-xs text-slate-500">
-                  Automatically compressed to JPEG (&lt; 1.2 MB) for Vercel Hobby
-                  payload safety. Raw photos are not permanently stored.
-                </p>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleLoadSamplePhoto()}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 transition-colors cursor-pointer"
+                >
+                  <FileImage className="w-3.5 h-3.5" />
+                  1-Click: Load Real Sample Photo
+                </button>
+                <span className="text-[11px] text-slate-500">
+                  Or upload any real photo.
+                </span>
               </div>
-            )}
-          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => void handleLoadSamplePhoto()}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 transition-colors cursor-pointer"
-            >
-              <FileImage className="w-3.5 h-3.5" />
-              1-Click: Load Real Sample Photo
-            </button>
-            <span className="text-[11px] text-slate-500">
-              Or upload any real photo from your phone.
-            </span>
-          </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Optional Context Note
+                </label>
+                <input
+                  type="text"
+                  value={volunteerNote}
+                  onChange={(e) => setVolunteerNote(e.target.value)}
+                  placeholder="e.g., Donor drop-off carton from Kelaniya Temple"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Optional Volunteer Context Note
-            </label>
-            <input
-              type="text"
-              value={volunteerNote}
-              onChange={(e) => setVolunteerNote(e.target.value)}
-              placeholder="e.g., Donor drop-off carton from Kelaniya Temple"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500"
-            />
-          </div>
-
-          <Button
-            variant="navy"
-            className="w-full"
-            onClick={handleAnalyzePhoto}
-            disabled={analyzing}
-          >
-            <Sparkles className="w-4 h-4 text-teal-300" />
-            {analyzing
-              ? "Analyzing Photo with Gemini Vision..."
-              : "Extract Items with Live Gemini Vision"}
-          </Button>
+              <Button
+                variant="navy"
+                className="w-full"
+                onClick={handleAnalyzePhoto}
+                disabled={analyzing}
+              >
+                {analyzing ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-teal-300" />
+                    Analyzing Photo with Gemini Vision...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4 text-teal-300" />
+                    Extract Items with Live Gemini Vision
+                  </>
+                )}
+              </Button>
+            </div>
+          )}
 
           {aiMeta && (
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-slate-900">
-                  Vision Check
+                  AI Extraction Summary
                 </span>
                 <Badge
                   variant={aiMeta.mode === "LIVE_GEMINI" ? "emerald" : "amber"}
@@ -577,7 +822,7 @@ export default function DonationsIntakePage() {
               </p>
               <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
                 <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
-                  <div className="font-bold">Confirmed Visually</div>
+                  <div className="font-bold">High Clarity</div>
                   <div>
                     {rows.filter((r) => r.uncertainty === "LOW").length} high-clarity item(s)
                   </div>
@@ -626,8 +871,8 @@ export default function DonationsIntakePage() {
                 No extracted donation lines yet
               </p>
               <p className="text-xs text-slate-500">
-                Upload a photo and run AI extraction, or click &quot;Add Manual
-                Item Line&quot; above.
+                Speak a voice note, type donated items on the left, attach an
+                optional photo, or click &quot;Add Manual Item Line&quot; above.
               </p>
             </div>
           ) : (

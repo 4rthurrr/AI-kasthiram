@@ -14,13 +14,46 @@ const ALLOWED_IMAGE_MIME = new Set([
   "image/webp",
 ]);
 
-const PublicVisionSchema = z.object({
-  base64Data: z.string().min(20).max(3_200_000),
-  mimeType: z.string().refine((m) => ALLOWED_IMAGE_MIME.has(m), {
-    message: "Only JPEG, PNG, and WebP images are supported",
-  }),
-  volunteerNote: z.string().max(400).optional(),
-});
+const ALLOWED_AUDIO_MIME = new Set([
+  "audio/webm",
+  "audio/webm;codecs=opus",
+  "audio/ogg",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+]);
+
+const PublicDonationExtractSchema = z
+  .object({
+    text: z.string().max(1000).optional(),
+    audioBase64: z.string().max(2_400_000).optional(),
+    audioMimeType: z
+      .string()
+      .refine((m) => ALLOWED_AUDIO_MIME.has(m.toLowerCase()), {
+        message: "Unsupported audio recording format",
+      })
+      .optional(),
+    base64Data: z.string().min(20).max(3_200_000).optional(),
+    mimeType: z
+      .string()
+      .refine((m) => ALLOWED_IMAGE_MIME.has(m), {
+        message: "Only JPEG, PNG, and WebP images are supported",
+      })
+      .optional(),
+    volunteerNote: z.string().max(400).optional(),
+  })
+  .refine(
+    (d) =>
+      Boolean(
+        d.text?.trim() ||
+          (d.audioBase64 && d.audioMimeType) ||
+          (d.base64Data && d.mimeType)
+      ),
+    {
+      message: "Speak a voice note, type donated items, or upload an optional photo.",
+    }
+  );
 
 /**
  * Quota-protected public read-only Gemini Vision endpoint for real uploaded photos in Sandbox mode.
@@ -40,7 +73,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = PublicVisionSchema.parse(await req.json());
+    const body = PublicDonationExtractSchema.parse(await req.json());
 
     // Enforce atomic public daily AI quota BEFORE invoking Gemini
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -69,6 +102,9 @@ export async function POST(req: Request) {
 
     const catalogNames = DEMO_PRODUCTS.map((p) => p.name);
     const result = await analyzeDonationImage({
+      text: body.text,
+      audioBase64: body.audioBase64,
+      audioMimeType: body.audioMimeType,
       base64Data: body.base64Data,
       mimeType: body.mimeType,
       catalogNames,

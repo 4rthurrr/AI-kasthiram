@@ -35,7 +35,7 @@ const NAV_GROUPS = [
         href: "/donations",
         label: "Donations",
         icon: Camera,
-        aiTag: "Vision",
+        aiTag: "Voice",
       },
       {
         href: "/households",

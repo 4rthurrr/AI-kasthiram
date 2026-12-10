@@ -22,13 +22,46 @@ const ALLOWED_IMAGE_MIME = new Set([
   "image/webp",
 ]);
 
-const RequestSchema = z.object({
-  base64Data: z.string().min(20).max(3_200_000),
-  mimeType: z.string().refine((m) => ALLOWED_IMAGE_MIME.has(m), {
-    message: "Only JPEG, PNG, and WebP images are supported",
-  }),
-  volunteerNote: z.string().max(400).optional(),
-});
+const ALLOWED_AUDIO_MIME = new Set([
+  "audio/webm",
+  "audio/webm;codecs=opus",
+  "audio/ogg",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+]);
+
+const RequestSchema = z
+  .object({
+    text: z.string().max(1000).optional(),
+    audioBase64: z.string().max(2_400_000).optional(),
+    audioMimeType: z
+      .string()
+      .refine((m) => ALLOWED_AUDIO_MIME.has(m.toLowerCase()), {
+        message: "Unsupported audio recording format",
+      })
+      .optional(),
+    base64Data: z.string().min(20).max(3_200_000).optional(),
+    mimeType: z
+      .string()
+      .refine((m) => ALLOWED_IMAGE_MIME.has(m), {
+        message: "Only JPEG, PNG, and WebP images are supported",
+      })
+      .optional(),
+    volunteerNote: z.string().max(400).optional(),
+  })
+  .refine(
+    (d) =>
+      Boolean(
+        d.text?.trim() ||
+          (d.audioBase64 && d.audioMimeType) ||
+          (d.base64Data && d.mimeType)
+      ),
+    {
+      message: "Provide a voice note, freehand donation list, or photo.",
+    }
+  );
 
 export async function POST(req: Request) {
   const auth = await requireAuthenticatedMember();
@@ -76,6 +109,9 @@ export async function POST(req: Request) {
     const catalogNames = centreData.snapshot.products.map((p) => p.name);
 
     const result = await analyzeDonationImage({
+      text: body.text,
+      audioBase64: body.audioBase64,
+      audioMimeType: body.audioMimeType,
       base64Data: body.base64Data,
       mimeType: body.mimeType,
       catalogNames,
