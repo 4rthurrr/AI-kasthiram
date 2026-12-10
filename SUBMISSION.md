@@ -83,7 +83,7 @@ We do not claim humanitarian inventory tracking or donation matching is globally
 
 - **Public GitHub Repository:** https://github.com/4rthurrr/AI-kasthiram
 - **Verified Live Application URL:** https://reliefkit-ai.vercel.app
-- **Demo Video URL:** *(Add YouTube/Drive link once recorded using `docs/DEMO_SCRIPT.md`)*
+- **Demo Video URL:** https://drive.google.com/file/d/1myoqOQDQZJulbOLaXTP4zIZVgvTJ1P6u/view?usp=sharing
 
 ### What works today (20–1,000 chars)
 <!-- FIELD:what_works|min:20|max:1000 -->
