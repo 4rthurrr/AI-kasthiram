@@ -24,15 +24,18 @@ During floods and landslides, community relief stations receive mixed physical d
 
 ---
 
-## Dual Operational Modes (Zero-Cost Safe)
+## Dual Operational Modes & Public Victim Access (Zero-Cost Safe)
 
-1. **Public Demonstration Mode (Default for Judges & Visitors):**
+1. **Public Flood-Victim Mobile Portal (`/request` — Zero Login):**
+   - Outside-accessible, thumb-friendly **English · සිංහල · தமிழ்** self-request form with instant anonymous relief ticket codes (zero PII).
+   - Submits safely to an isolated `PENDING` volunteer review queue (`public_request_submissions`, capped at 200/day) and never touches live stock until a volunteer verifies it on `/households`.
+2. **Public Demonstration Mode (Default for Judges & Visitors):**
    - Runs in an isolated browser sandbox (`localStorage`) with **0 Gemini API quota consumed** and **0 writes** to the live Supabase database.
    - Real deterministic allocation math, interactive React Flow visualization, Strategy Lab sensitivity sliders, packing workflows, and shortage calculators all work live.
    - Recorded extraction samples are explicitly labeled `RECORDED_DEMO`.
-2. **Live Operational Mode (Authenticated Team Access):**
-   - Authenticated Supabase SSR sessions (`coordinator` & `volunteer` roles).
-   - Real Supabase PostgreSQL persistence, transactional reservations, live Gemini multimodal vision/multilingual extraction, real Gemini function calling, and atomic DB-backed daily AI quota reservation (`reserve_ai_quota`).
+3. **Live Operational Mode (Authenticated Team Access — Google OAuth 2.0 PKCE & Email/Password):**
+   - Authenticated Supabase SSR sessions (`coordinator` & `volunteer` roles, protected by server-side `team_oauth_allowlist`).
+   - Real Supabase PostgreSQL persistence, transactional reservations, live Gemini (`gemini-3.8-flash` primary + `gemini-3.5-flash` free-tier fallback) multimodal vision/multilingual extraction, real 7-tool function calling, and atomic DB-backed daily AI quota reservation (`reserve_ai_quota`).
 
 ---
 
