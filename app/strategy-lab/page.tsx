@@ -13,7 +13,6 @@ import {
 } from "recharts";
 import {
   CheckCircle2,
-  FlaskConical,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
@@ -84,17 +83,11 @@ export default function StrategyLabPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <Badge variant="teal">
-            <FlaskConical className="w-3.5 h-3.5" />
-            Zero-Quota Local Deterministic Engine
-          </Badge>
-          <h1 className="text-2xl font-bold text-slate-900 mt-1">
-            AI Strategy Lab & What-If Simulator
+          <h1 className="text-2xl font-bold text-slate-900">
+            Strategy Lab
           </h1>
-          <p className="text-sm text-slate-600">
-            Compare all 4 allocation strategies side-by-side and test supply or
-            priority sensitivity instantaneously (&lt; 2 ms locally, 0 Gemini
-            API calls consumed).
+          <p className="text-sm text-slate-600 mt-0.5">
+            Compare all 4 allocation strategies side-by-side and test stock or priority sliders instantaneously.
           </p>
         </div>
 

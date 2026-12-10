@@ -3,7 +3,6 @@
 import React, { useRef, useState } from "react";
 import {
   AlertTriangle,
-  Camera,
   CheckCircle2,
   FileImage,
   Plus,
@@ -218,8 +217,8 @@ export default function DonationsIntakePage() {
         type: "info",
         text:
           mode === "LIVE"
-            ? "Loaded sample flood donation photo as compressed JPEG. Click 'Extract Items with Live Gemini Vision' below to test real multimodal vision!"
-            : "Loaded sample flood donation photo. Click below to run the recorded vision extraction fixture.",
+            ? "Loaded sample flood donation photo as compressed JPEG. Click 'Extract with Gemini Vision' below."
+            : "Loaded sample flood donation photo. Click below to run sample vision extraction.",
       });
     } catch {
       setFeedback({
@@ -254,7 +253,7 @@ export default function DonationsIntakePage() {
         if (!res.ok) {
           setFeedback({
             type: "error",
-            text: `${data.error ?? "Live Gemini vision failed."} You can switch to Public Demo Mode to inspect the recorded extraction fixture.`,
+            text: `${data.error ?? "Live Gemini vision failed."} You can switch to Sandbox Mode to preview sample vision extraction.`,
           });
           return;
         }
@@ -277,13 +276,13 @@ export default function DonationsIntakePage() {
       }
       populateRowsFromExtraction(RECORDED_DONATION_FIXTURE.items, {
         mode: "RECORDED_DEMO",
-        modelId: "recorded-vision-fixture (Public Demo Mode)",
+        modelId: "sample-vision-output (Sandbox)",
         sceneSummary: RECORDED_DONATION_FIXTURE.sceneSummary,
         warnings: RECORDED_DONATION_FIXTURE.warnings,
       });
       setFeedback({
         type: "info",
-        text: "Loaded sample packing-table photo with RECORDED DEMO bounding boxes (8 water bottles + 4 biscuit packets). Inspect how AI flags the occluded expiry date before you confirm.",
+        text: "Loaded sample table photo with simulated vision boxes (8 water bottles + 4 biscuit packets). Review and confirm below.",
       });
     } finally {
       setAnalyzing(false);
@@ -346,17 +345,11 @@ export default function DonationsIntakePage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <Badge variant="teal">
-            <Camera className="w-3.5 h-3.5" />
-            Module A · Multimodal Donation Perception
-          </Badge>
-          <h1 className="text-2xl font-bold text-slate-900 mt-1">
-            AI Donation Intake Studio
+          <h1 className="text-2xl font-bold text-slate-900">
+            Donation Intake
           </h1>
-          <p className="text-sm text-slate-600">
-            Photograph mixed physical donations → Gemini extracts visible items,
-            counts & uncertainties → volunteers verify before stock enters the
-            ledger.
+          <p className="text-sm text-slate-600 mt-0.5">
+            Upload a supply photo, let Gemini count and check expiry dates, then verify before adding to stock.
           </p>
         </div>
 
@@ -487,24 +480,24 @@ export default function DonationsIntakePage() {
           >
             <Sparkles className="w-4 h-4 text-teal-300" />
             {analyzing
-              ? "Analyzing with Gemini Vision..."
+              ? "Analyzing Photo with Gemini..."
               : mode === "LIVE"
-                ? "Extract Items with Live Gemini Vision"
-                : "Run Recorded Vision Extraction Fixture (Demo)"}
+                ? "Extract with Gemini Vision"
+                : "Preview Sample Vision Extraction"}
           </Button>
 
           {aiMeta && (
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-slate-900">
-                  Vision Agent Reasoning Check
+                  Vision Check
                 </span>
                 <Badge
                   variant={aiMeta.mode === "LIVE_GEMINI" ? "emerald" : "amber"}
                 >
                   {aiMeta.mode === "LIVE_GEMINI"
                     ? `LIVE (${aiMeta.modelId})`
-                    : "RECORDED FIXTURE"}
+                    : "SANDBOX SAMPLE"}
                 </Badge>
               </div>
               <p className="text-slate-700 leading-relaxed">

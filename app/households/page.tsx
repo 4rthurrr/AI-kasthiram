@@ -6,7 +6,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Inbox,
-  Languages,
   Mic,
   Plus,
   ShieldCheck,
@@ -345,7 +344,7 @@ export default function HouseholdsPage() {
     setRawText(sample.input);
     applyExtraction(sample.extraction, {
       mode: "RECORDED_DEMO",
-      modelId: "recorded-multilingual-fixture (Public Demo Mode)",
+      modelId: "sandbox-sample (Offline)",
     });
     setFeedback({
       type: "info",
@@ -455,18 +454,11 @@ export default function HouseholdsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Badge variant="teal">
-          <Languages className="w-3.5 h-3.5" />
-          Module B · Multilingual Household Intelligence (Sinhala · Tamil · English)
-        </Badge>
-        <h1 className="text-2xl font-bold text-slate-900 mt-1">
-          Household Needs Intelligence
+        <h1 className="text-2xl font-bold text-slate-900">
+          Family Requests
         </h1>
-        <p className="text-sm text-slate-600">
-          Extract structured requirements and explicit operational constraints
-          from Sinhala, Tamil, English, code-mixed messages, voice audio, or
-          handwritten notes. Zero beneficiary PII stored; human approval
-          mandatory.
+        <p className="text-sm text-slate-600 mt-0.5">
+          Review incoming mobile aid tickets or extract needs from Sinhala, Tamil, and English messages. Anonymous codes only.
         </p>
       </div>
 
@@ -680,8 +672,8 @@ export default function HouseholdsPage() {
             {extracting
               ? "Extracting Multilingual Needs..."
               : mode === "LIVE"
-                ? "Extract with Live Gemini Multimodal"
-                : "Extract Sample Needs (Public Demo)"}
+                ? "Extract with Gemini AI"
+                : "Preview Sample Extraction"}
           </Button>
 
           {extractionMeta && (

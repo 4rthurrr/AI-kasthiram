@@ -75,17 +75,11 @@ export default function PackingStationPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
         <div>
-          <Badge variant="teal">
-            <PackageCheck className="w-3.5 h-3.5" />
-            Transactional Reservation Lifecycle
-          </Badge>
-          <h1 className="text-2xl font-bold text-slate-900 mt-1">
-            Smart Packing Station
+          <h1 className="text-2xl font-bold text-slate-900">
+            Packing &amp; QR Labels
           </h1>
-          <p className="text-sm text-slate-600">
-            Approval reserves stock · Packing confirms physical assembly ·
-            Distribution consumes reservations exactly once · Cancellation
-            releases undistributed stock.
+          <p className="text-sm text-slate-600 mt-0.5">
+            Pack reserved family kits, print scannable QR bag labels, and confirm handover.
           </p>
         </div>
 

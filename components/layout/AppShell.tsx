@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
-  BarChart3,
+  BookOpen,
   Camera,
   Database,
   FlaskConical,
@@ -28,50 +28,49 @@ import { cn } from "@/lib/utils";
 
 const NAV_GROUPS = [
   {
-    label: "Gemini AI Studio",
+    label: "Station Workflow",
     items: [
-      {
-        href: "/allocation",
-        label: "Gemini Agent Command",
-        icon: GitFork,
-        aiTag: "Agent",
-      },
+      { href: "/dashboard", label: "Overview", icon: Activity },
       {
         href: "/donations",
-        label: "Vision Donation Intake",
+        label: "Donations",
         icon: Camera,
         aiTag: "Vision",
       },
       {
         href: "/households",
-        label: "Multilingual Needs",
+        label: "Family Requests",
         icon: MessageSquareText,
         aiTag: "SI/TA",
       },
       {
+        href: "/allocation",
+        label: "AI Allocation",
+        icon: GitFork,
+        aiTag: "Agent",
+      },
+      { href: "/strategy-lab", label: "Strategy Lab", icon: FlaskConical },
+      { href: "/packing", label: "Packing & QR", icon: PackageCheck },
+      {
         href: "/shortages",
-        label: "Shortage Appeals",
+        label: "Shortages",
         icon: Megaphone,
-        aiTag: "Draft",
+        aiTag: "Appeals",
       },
     ],
   },
   {
-    label: "Station Operations",
-    items: [
-      { href: "/dashboard", label: "Mission Control", icon: Activity },
-      { href: "/packing", label: "Smart Packing", icon: PackageCheck },
-      { href: "/strategy-lab", label: "What-If Strategy Lab", icon: FlaskConical },
-      { href: "/impact", label: "Benchmarks & Safety", icon: BarChart3 },
-    ],
-  },
-  {
-    label: "Affected Families",
+    label: "Public & Docs",
     items: [
       {
         href: "/request",
-        label: "Public Victim Portal",
+        label: "Family Aid Portal",
         icon: HeartHandshake,
+      },
+      {
+        href: "/about",
+        label: "About & Docs",
+        icon: BookOpen,
       },
     ],
   },
@@ -105,7 +104,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {group.label}
               </div>
               {group.items.map((item) => {
-                const active = pathname === item.href;
+                const active =
+                  pathname === item.href ||
+                  (item.href === "/about" && pathname === "/impact");
                 const Icon = item.icon;
                 return (
                   <Link
@@ -149,7 +150,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               Gemini AI
             </span>
             <span className="font-mono-data text-[11px] font-bold text-teal-300 truncate max-w-[115px]">
-              {health.liveAiConfigured ? health.modelId : "Demo Mode"}
+              {health.liveAiConfigured ? health.modelId : "Sandbox"}
             </span>
           </div>
 
@@ -218,7 +219,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
               <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gradient-to-r from-teal-50 to-blue-50 text-blue-800 border border-blue-200/70">
                 <GeminiSpark size={12} />
-                Google Gemini Assisted
+                Gemini AI
               </span>
             </div>
           </div>
@@ -228,14 +229,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                  <span className="hidden sm:inline">Demo Sandbox</span>
-                  <span className="sm:hidden">Demo</span>
+                  <span>Sandbox</span>
                 </span>
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={resetDemoState}
-                  title="Reset synthetic scenario"
+                  title="Reset sandbox data"
                   className="text-slate-600"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -294,7 +294,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       {group.label}
                     </div>
                     {group.items.map((item) => {
-                      const active = pathname === item.href;
+                      const active =
+                  pathname === item.href ||
+                  (item.href === "/about" && pathname === "/impact");
                       const Icon = item.icon;
                       return (
                         <Link

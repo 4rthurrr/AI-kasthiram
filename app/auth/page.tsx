@@ -259,22 +259,20 @@ function AuthPageContent() {
                   router.push("/allocation");
                 }}
               >
-                Continue in Public Demo
+                Continue in Sandbox
               </Button>
             </div>
           </form>
 
-          <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200/80 text-xs text-amber-900 space-y-1">
-            <div className="font-semibold flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-amber-700" />
-              Competition Judge & Public Visitor Notice
+          <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1">
+            <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-teal-600" />
+              Explore Without Signing In
             </div>
             <p className="leading-relaxed">
-              No credentials are required to test ReliefKit AI. Public Demo Mode
-              runs the full deterministic allocation engine, animated flow
-              visualization, Strategy Lab sliders, packing workflows, and
-              shortage calculators in an isolated browser sandbox without
-              modifying the live database or consuming Gemini free-tier quota.
+              Sandbox Mode lets you test the full allocation engine, interactive
+              supply graph, Strategy Lab sliders, QR packing labels, and
+              shortage calculators locally without affecting live station stock.
             </p>
           </div>
         </Card>

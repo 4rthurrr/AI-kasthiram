@@ -51,11 +51,10 @@ export default function DashboardPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            Mission Control Dashboard
+            Station Overview
           </h1>
           <p className="text-sm text-slate-600 mt-0.5">
-            Real-time operational overview derived strictly from verified ledger
-            state ({mode === "LIVE" ? "Supabase PostgreSQL" : "Public Demo Sandbox"}).
+            Live stock, family requests, active relief kits, and shortages ({mode === "LIVE" ? "Supabase Live" : "Sandbox"}).
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -84,10 +83,10 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="text-xs font-bold uppercase tracking-wider text-teal-300 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
-            4-Agent Gemini Intelligence Pipeline (Live Status)
+            AI Relief Workflow
           </div>
           <span className="text-[11px] font-mono-data text-slate-400">
-            Model: {health.liveAiConfigured ? health.modelId : "Demo Sandbox"} · Human Approval Gates Active
+            {health.liveAiConfigured ? health.modelId : "Sandbox"} · Human approval required
           </span>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">

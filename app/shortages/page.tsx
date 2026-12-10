@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Copy,
   Droplets,
-  Megaphone,
   Sparkles,
 } from "lucide-react";
 import { useReliefKit } from "@/components/providers/ReliefKitProvider";
@@ -105,23 +104,18 @@ export default function ShortagesPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <Badge variant="teal">
-            <Megaphone className="w-3.5 h-3.5" />
-            Module D · Adaptive Shortage Intelligence
-          </Badge>
-          <h1 className="text-2xl font-bold text-slate-900 mt-1">
-            Shortage Intelligence & Multilingual Donor Appeals
+          <h1 className="text-2xl font-bold text-slate-900">
+            Shortages &amp; Donor Appeals
           </h1>
-          <p className="text-sm text-slate-600">
-            Unmet household demand grouped strictly by product and discrete
-            unit. Appeals never auto-publish and always cite verified figures.
+          <p className="text-sm text-slate-600 mt-0.5">
+            Live unmet supply gaps by product unit, with verified English, Sinhala, and Tamil appeal drafts.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={handleSimulateResupply}>
             <Droplets className="w-4 h-4 text-teal-600" />
-            Simulate +8 Water Bottles (+4 L)
+            +8 Water Bottles (+4 L)
           </Button>
           <Button
             variant="navy"
@@ -131,10 +125,10 @@ export default function ShortagesPage() {
           >
             <Sparkles className="w-4 h-4 text-teal-300" />
             {generating
-              ? "Drafting Multilingual Appeals..."
+              ? "Drafting Appeals..."
               : mode === "LIVE"
-                ? "Generate Live Gemini Appeals"
-                : "Generate Multilingual Appeals (Demo)"}
+                ? "Draft Appeals with Gemini"
+                : "Draft Sample Appeals"}
           </Button>
         </div>
       </div>

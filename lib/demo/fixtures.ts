@@ -444,8 +444,8 @@ export function createInitialDemoAudit(): AuditEvent[] {
       entityType: "relief_centre",
       entityId: DEMO_CENTRE_ID,
       metadata: {
-        scenario: "Section 15 Synthetic Flood-Relief Scenario",
-        note: "Synthetic demonstration quantities — not official humanitarian ration guidelines",
+        scenario: "Kelaniya Flood-Relief Scenario",
+        note: "Sample operational quantities for sandbox exploration",
       },
       createdAt: "2026-12-09T08:00:00.000Z",
     },
@@ -469,7 +469,7 @@ export const RECORDED_DONATION_FIXTURE: DonationExtractionResponse = {
       observableCondition: "GOOD",
       compatibilityTag: null,
       sourceObservation:
-        "Recorded fixture: 8 sealed 500 ml PET water bottles visibly arranged in shrink-wrapped row on packing table",
+        "Sample table observation: 8 sealed 500 ml PET water bottles visibly arranged in shrink-wrapped row on packing table",
       uncertainty: "LOW",
       missingInformation: [],
       boundingBox: { ymin: 180, xmin: 90, ymax: 760, xmax: 480 },
@@ -485,16 +485,16 @@ export const RECORDED_DONATION_FIXTURE: DonationExtractionResponse = {
       observableCondition: "GOOD",
       compatibilityTag: null,
       sourceObservation:
-        "Recorded fixture: 4 sealed family biscuit packets stacked right of bottles; expiry date stamp occluded on underside",
+        "Sample table observation: 4 sealed family biscuit packets stacked right of bottles; expiry date stamp occluded on underside",
       uncertainty: "MEDIUM",
       missingInformation: ["Expiry date not visible in image — verify manually"],
       boundingBox: { ymin: 260, xmin: 530, ymax: 780, xmax: 890 },
     },
   ],
   sceneSummary:
-    "Recorded demonstration fixture simulating a mixed walk-in donation drop-off (8 × 500 ml water bottles + 4 ready-to-eat biscuit packets).",
+    "Sample mixed walk-in donation drop-off (8 × 500 ml water bottles + 4 ready-to-eat biscuit packets).",
   warnings: [
-    "RECORDED DEMO FIXTURE: Switch to Authenticated Live Mode with a configured GEMINI_API_KEY to run live Gemini Vision inference on your own photo.",
+    "Sandbox Preview: Sign in to Live Mode to run live Google Gemini Vision extraction on your own donation photos.",
   ],
   requiresManualCountCheck: true,
 };
