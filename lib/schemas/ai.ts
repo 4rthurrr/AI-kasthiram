@@ -10,15 +10,15 @@ export const DonationDetectedItemSchema = z.object({
   productName: z.string().min(1),
   normalizedCategory: ProductCategorySchema,
   visibleQuantity: z.number().int().min(0),
-  packageSize: z.number().positive().nullable(),
+  packageSize: z.number().positive().nullish().transform((v) => v ?? null),
   measurementUnit: z.string().min(1),
   distributionUnit: z.string().min(1),
-  visibleExpiry: z.string().nullable(),
+  visibleExpiry: z.string().nullish().transform((v) => v ?? null),
   observableCondition: ConditionStatusSchema,
-  compatibilityTag: z.string().nullable(),
+  compatibilityTag: z.string().nullish().transform((v) => v ?? null),
   sourceObservation: z.string().min(1),
   uncertainty: z.enum(["LOW", "MEDIUM", "HIGH"]),
-  missingInformation: z.array(z.string()),
+  missingInformation: z.array(z.string()).default([]),
   boundingBox: z
     .object({
       ymin: z.number().min(0).max(1000),
@@ -26,15 +26,15 @@ export const DonationDetectedItemSchema = z.object({
       ymax: z.number().min(0).max(1000),
       xmax: z.number().min(0).max(1000),
     })
-    .nullable()
-    .optional(),
+    .nullish()
+    .transform((v) => v ?? null),
 });
 export type DonationDetectedItem = z.infer<typeof DonationDetectedItemSchema>;
 
 export const DonationExtractionResponseSchema = z.object({
   items: z.array(DonationDetectedItemSchema),
   sceneSummary: z.string(),
-  warnings: z.array(z.string()),
+  warnings: z.array(z.string()).default([]),
   requiresManualCountCheck: z.boolean(),
 });
 export type DonationExtractionResponse = z.infer<
@@ -46,7 +46,7 @@ export const HouseholdExtractedItemSchema = z.object({
   normalizedCategory: ProductCategorySchema,
   requestedQuantity: z.number().int().positive(),
   unit: z.string().min(1),
-  compatibilityTag: z.string().nullable(),
+  compatibilityTag: z.string().nullish().transform((v) => v ?? null),
   sourceEvidence: z.string().min(1),
   uncertainty: z.enum(["LOW", "MEDIUM", "HIGH"]),
 });
@@ -58,7 +58,7 @@ export const HouseholdExtractedConstraintSchema = z.object({
   constraintType: ConstraintTypeSchema,
   label: z.string().min(1),
   excludedRequiresCooking: z.boolean(),
-  requiredCompatibilityTag: z.string().nullable(),
+  requiredCompatibilityTag: z.string().nullish().transform((v) => v ?? null),
   sourceEvidence: z.string().min(1),
 });
 export type HouseholdExtractedConstraint = z.infer<
@@ -68,11 +68,16 @@ export type HouseholdExtractedConstraint = z.infer<
 export const HouseholdExtractionResponseSchema = z.object({
   detectedLanguage: z.string(),
   suggestedHouseholdCode: z.string().min(1),
-  explicitlyReportedHouseholdSize: z.number().int().positive().nullable(),
+  explicitlyReportedHouseholdSize: z
+    .number()
+    .int()
+    .positive()
+    .nullish()
+    .transform((v) => v ?? null),
   requestedItems: z.array(HouseholdExtractedItemSchema),
   operationalConstraints: z.array(HouseholdExtractedConstraintSchema),
-  ambiguities: z.array(z.string()),
-  clarificationQuestions: z.array(z.string()),
+  ambiguities: z.array(z.string()).default([]),
+  clarificationQuestions: z.array(z.string()).default([]),
   translatedEnglishSummary: z.string(),
 });
 export type HouseholdExtractionResponse = z.infer<
