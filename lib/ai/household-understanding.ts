@@ -7,6 +7,7 @@ import {
   createGeminiClient,
   generateContentWithFreeFallback,
   getGeminiConfig,
+  type GeminiTaskProfile,
 } from "./client";
 
 const HOUSEHOLD_SCHEMA = {
@@ -204,6 +205,7 @@ export async function analyzeHouseholdRequest(input: {
   mediaMimeType?: string;
   suggestedCode: string;
   catalogDescription: string;
+  taskProfile?: GeminiTaskProfile;
 }): Promise<{
   extraction: HouseholdExtractionResponse;
   modelId: string;
@@ -264,6 +266,7 @@ export async function analyzeHouseholdRequest(input: {
       },
     },
     {
+      taskProfile: input.taskProfile ?? "household_intake",
       timeoutMs: cfg.timeoutMs,
       label: "Gemini Multilingual Household Understanding",
     }

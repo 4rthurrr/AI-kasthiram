@@ -143,6 +143,7 @@ export async function analyzeDonationImage(input: {
       },
     },
     {
+      taskProfile: "donation_vision",
       timeoutMs: cfg.timeoutMs,
       label: "Gemini Donation Perception",
     }

@@ -90,6 +90,7 @@ export async function generateMultilingualAppeal(input: {
       },
     },
     {
+      taskProfile: "shortage_appeal",
       timeoutMs: cfg.timeoutMs,
       label: "Gemini Shortage Appeal Generation",
     }

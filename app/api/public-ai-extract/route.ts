@@ -261,6 +261,7 @@ export async function POST(req: Request) {
           mediaMimeType: cleanMime,
           suggestedCode: "HH-PUB",
           catalogDescription,
+          taskProfile: "public_request",
         });
 
         return NextResponse.json({

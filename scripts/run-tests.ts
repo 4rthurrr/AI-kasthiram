@@ -7,6 +7,7 @@ import {
 import { AllocationToolExecutor } from "@/lib/ai/tools";
 import { runDemoAllocationPlanner } from "@/lib/ai/allocation-agent";
 import { sanitizeHouseholdExtraction } from "@/lib/ai/household-understanding";
+import { orderModelsByRpmHealth, getRpmBalancerSnapshot } from "@/lib/ai/client";
 import {
   DEMO_CENTRE_ID,
   DEMO_PRODUCTS,
@@ -377,6 +378,17 @@ test("Household wrapper deterministically scrubs Sri Lankan NIC/phone PII, block
   assert.ok(sanitized.ambiguities.some((a) => a.includes("clamped to 30")));
   // Medical item automatically gets qualified health-staff review question
   assert.ok(sanitized.clarificationQuestions.some((q) => /qualified medical\/health staff/i.test(q)));
+});
+
+test("Sequential RPM balancer exposes free-tier Flash-Lite higher RPM budgets than flagship Flash", () => {
+  const snap = getRpmBalancerSnapshot();
+  const flash38 = snap.modelsTracked.find((m) => m.model === "gemini-3.8-flash");
+  const lite35 = snap.modelsTracked.find((m) => m.model === "gemini-3.5-flash-lite");
+  assert.ok(flash38 && lite35);
+  assert.ok(lite35.safeRpmLimit > flash38.safeRpmLimit);
+  const ordered = orderModelsByRpmHealth(["gemini-3.8-flash", "gemini-3.5-flash-lite"]);
+  assert.equal(ordered.length, 2);
+  assert.equal(ordered[0].waitMs, 0);
 });
 
 async function main() {

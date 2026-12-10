@@ -97,7 +97,8 @@ export async function runLiveAllocationAgent(
     "2. You MUST execute compare_allocation_strategies or simulate_allocation and validate_allocation before giving your final recommendation.",
     "3. Your recommendedSimulationId MUST match a real simulationId returned by a tool call in this session.",
     "4. Always cite exact verified metrics returned by the tools (do not sum incompatible units like litres + kg + soap bars).",
-    "5. After completing tool calls, respond ONLY with a JSON object matching: { recommendedSimulationId, recommendedStrategyId, headline, rationale, verifiedMetricsCited: string[], tradeoffs: string[], unresolvedQuestions: string[] }.",
+    "5. RPM EFFICIENCY: Batch independent read-only tool calls into the same turn to keep total rounds <= 4 (e.g. Round 1: get_confirmed_inventory + get_confirmed_household_requirements + get_approved_constraints together; Round 2: compare_allocation_strategies; Round 3: validate_allocation + get_unfulfilled_requirements; Round 4: final JSON).",
+    "6. After completing tool calls, respond ONLY with a JSON object matching: { recommendedSimulationId, recommendedStrategyId, headline, rationale, verifiedMetricsCited: string[], tradeoffs: string[], unresolvedQuestions: string[] }.",
   ].join("\n");
 
   const goalText = coordinatorGoal?.trim()
@@ -116,6 +117,11 @@ export async function runLiveAllocationAgent(
   });
 
   for (let round = 1; round <= cfg.maxToolRounds; round++) {
+    // Gentle sequential inter-round breather prevents back-to-back RPM bursts on free tier
+    if (round > 1) {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+    }
+
     const elapsed = performance.now() - startedAt;
     if (elapsed >= cfg.timeoutMs) {
       throw new Error(`Allocation agent timed out during round ${round}`);
@@ -130,12 +136,12 @@ export async function runLiveAllocationAgent(
           systemInstruction,
           tools: [{ functionDeclarations: ALLOCATION_TOOL_DECLARATIONS }],
           temperature: 0.1,
-          maxOutputTokens: 1200,
+          maxOutputTokens: 1500,
         },
       },
       {
+        taskProfile: "allocation_agent",
         primaryModel: activeModelId,
-        fallbackModel: activeModelId === cfg.modelId ? cfg.fallbackModelId : null,
         timeoutMs: remainingTimeout,
         label: `Gemini Allocation Agent round ${round}`,
       }
