@@ -117,6 +117,13 @@ export default function DonationsIntakePage() {
     warnings: string[];
   } | null>(null);
   const [rows, setRows] = useState<EditableIntakeRow[]>([]);
+  const [detectedBoxes, setDetectedBoxes] = useState<
+    Array<{
+      id: string;
+      label: string;
+      box: NonNullable<DonationDetectedItem["boundingBox"]>;
+    }>
+  >([]);
   const [submissionId, setSubmissionId] = useState<string>("DON-BATCH-001");
   const [feedback, setFeedback] = useState<{
     type: "success" | "error" | "info";
@@ -152,33 +159,82 @@ export default function DonationsIntakePage() {
   ) {
     setAiMeta(meta);
     setSubmissionId(`DON-${Date.now()}`);
-    setRows(
-      items.map((item, idx) => ({
-        localId: `row-${Date.now()}-${idx}`,
-        productId: matchProductId(
-          item.productName,
-          item.normalizedCategory,
-          item.compatibilityTag
-        ),
-        detectedName: item.productName,
-        detectedQuantity: item.visibleQuantity,
-        confirmedQuantity: item.visibleQuantity,
-        conditionStatus: item.observableCondition,
-        expiryDate: item.visibleExpiry ?? "",
-        sourceEvidence: item.sourceObservation,
-        uncertainty: item.uncertainty,
-        missingInformation: item.missingInformation,
-        rejected:
-          item.observableCondition === "EXPIRED" ||
-          item.observableCondition === "DAMAGED",
-        boundingBox: item.boundingBox,
-      }))
-    );
+
+    // Preserve EVERY individual bounding box on the photograph (e.g. 6 individual water bottles!)
+    const boxes: Array<{
+      id: string;
+      label: string;
+      box: NonNullable<DonationDetectedItem["boundingBox"]>;
+    }> = [];
+    items.forEach((item, idx) => {
+      if (item.boundingBox) {
+        boxes.push({
+          id: `box-${Date.now()}-${idx}`,
+          label:
+            item.visibleQuantity > 1
+              ? `${item.visibleQuantity}× ${item.productName.split(" ")[0]}`
+              : `#${idx + 1} ${item.productName.split(" ")[0]}`,
+          box: item.boundingBox,
+        });
+      }
+    });
+    setDetectedBoxes(boxes);
+
+    // Consolidate identical detected products (e.g. 6 separate 1-bottle detections -> 1 editable row with qty 6)
+    const grouped = new Map<string, EditableIntakeRow & { detectionCount: number }>();
+
+    items.forEach((item, idx) => {
+      const matchedProductId = matchProductId(
+        item.productName,
+        item.normalizedCategory,
+        item.compatibilityTag
+      );
+      const groupKey = `${matchedProductId}|${item.observableCondition}|${item.visibleExpiry ?? ""}|${item.productName.toLowerCase().trim()}`;
+      const existing = grouped.get(groupKey);
+      if (existing) {
+        existing.detectedQuantity += item.visibleQuantity;
+        existing.confirmedQuantity += item.visibleQuantity;
+        existing.detectionCount += 1;
+        existing.missingInformation = Array.from(
+          new Set([...existing.missingInformation, ...item.missingInformation])
+        );
+        existing.sourceEvidence = `${existing.detectionCount} individual detections combined (e.g. ${item.sourceObservation})`;
+        if (
+          item.uncertainty === "HIGH" ||
+          (item.uncertainty === "MEDIUM" && existing.uncertainty === "LOW")
+        ) {
+          existing.uncertainty = item.uncertainty;
+        }
+      } else {
+        grouped.set(groupKey, {
+          localId: `row-${Date.now()}-${idx}`,
+          productId: matchedProductId,
+          detectedName: item.productName,
+          detectedQuantity: item.visibleQuantity,
+          confirmedQuantity: item.visibleQuantity,
+          conditionStatus: item.observableCondition,
+          expiryDate: item.visibleExpiry ?? "",
+          sourceEvidence: item.sourceObservation,
+          uncertainty: item.uncertainty,
+          missingInformation: item.missingInformation,
+          rejected:
+            item.observableCondition === "EXPIRED" ||
+            item.observableCondition === "DAMAGED",
+          boundingBox: item.boundingBox,
+          detectionCount: 1,
+        });
+      }
+    });
+
+    setRows(Array.from(grouped.values()));
   }
 
   async function handleFileSelect(file: File | undefined) {
     if (!file) return;
     setFeedback(null);
+    setRows([]);
+    setDetectedBoxes([]);
+    setAiMeta(null);
     try {
       const compressed = await compressImageToJpegBase64(file);
       if (compressed.base64.length > 3_000_000) {
@@ -191,6 +247,10 @@ export default function DonationsIntakePage() {
       setPreviewUrl(compressed.dataUrl);
       setImageBase64(compressed.base64);
       setImageMime(compressed.mimeType);
+      setFeedback({
+        type: "info",
+        text: "Photo ready. Click 'Extract with Gemini Vision' below to detect and count items.",
+      });
     } catch {
       setFeedback({
         type: "error",
@@ -202,28 +262,24 @@ export default function DonationsIntakePage() {
   async function handleLoadSamplePhoto() {
     setFeedback(null);
     setRows([]);
+    setDetectedBoxes([]);
     setAiMeta(null);
     try {
       const rasterized = await rasterizeImageUrlToJpegBase64(
-        "/sample-donation-table.svg"
+        "/sample-donation-photo.jpg"
       );
       setPreviewUrl(rasterized.dataUrl);
       setImageBase64(rasterized.base64);
       setImageMime(rasterized.mimeType);
-      setVolunteerNote(
-        "Sample Kelaniya table drop-off: 8 sealed 500 ml water bottles + 4 cream cracker packets"
-      );
+      setVolunteerNote("");
       setFeedback({
         type: "info",
-        text:
-          mode === "LIVE"
-            ? "Loaded sample flood donation photo as compressed JPEG. Click 'Extract with Gemini Vision' below."
-            : "Loaded sample flood donation photo. Click below to run sample vision extraction.",
+        text: "Loaded real sample donation photograph. Click 'Extract with Gemini Vision' below to count items live.",
       });
     } catch {
       setFeedback({
         type: "error",
-        text: "Could not rasterize the sample table image in this browser.",
+        text: "Could not load the sample photograph in this browser.",
       });
     }
   }
@@ -232,57 +288,77 @@ export default function DonationsIntakePage() {
     setFeedback(null);
     setAnalyzing(true);
     try {
-      if (mode === "LIVE") {
-        if (!imageBase64) {
+      // Ensure we have a real photograph (load the real sample photo if none selected yet)
+      let activeBase64 = imageBase64;
+      let activeMime = imageMime;
+      if (!activeBase64) {
+        try {
+          const rasterized = await rasterizeImageUrlToJpegBase64(
+            "/sample-donation-photo.jpg"
+          );
+          setPreviewUrl(rasterized.dataUrl);
+          setImageBase64(rasterized.base64);
+          setImageMime(rasterized.mimeType);
+          activeBase64 = rasterized.base64;
+          activeMime = rasterized.mimeType;
+        } catch {
           setFeedback({
             type: "error",
             text: "Upload or capture a physical donation photograph first.",
           });
           return;
         }
-        const res = await fetch("/api/ai/donations", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            base64Data: imageBase64,
-            mimeType: imageMime,
-            volunteerNote,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setFeedback({
-            type: "error",
-            text: `${data.error ?? "Live Gemini vision failed."} You can switch to Sandbox Mode to preview sample vision extraction.`,
+      }
+
+      // ALWAYS run real Google Gemini Vision on uploaded/loaded photos!
+      // Live Mode uses authenticated /api/ai/donations; Sandbox uses quota-protected read-only /api/public-ai-donations.
+      const endpoint =
+        mode === "LIVE" ? "/api/ai/donations" : "/api/public-ai-donations";
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          base64Data: activeBase64,
+          mimeType: activeMime,
+          volunteerNote,
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        // NEVER silently show fake "8 water bottles & biscuits" over a user's own real photograph!
+        if (mode === "DEMO" && !previewUrl?.startsWith("data:image/jpeg") && res.status === 429) {
+          populateRowsFromExtraction(RECORDED_DONATION_FIXTURE.items, {
+            mode: "RECORDED_DEMO",
+            modelId: "sample-vision-output (Offline Fallback)",
+            sceneSummary: RECORDED_DONATION_FIXTURE.sceneSummary,
+            warnings: RECORDED_DONATION_FIXTURE.warnings,
           });
           return;
         }
-        populateRowsFromExtraction(data.extraction.items, {
-          mode: "LIVE_GEMINI",
-          modelId: data.modelId,
-          sceneSummary: data.extraction.sceneSummary,
-          warnings: data.extraction.warnings,
-        });
         setFeedback({
-          type: "success",
-          text: `Live Gemini Vision (${data.modelId}) extracted ${data.extraction.items.length} item(s) in ${data.durationMs} ms. Review and confirm before committing to stock.`,
+          type: "error",
+          text:
+            data.error ??
+            "Live Gemini Vision could not analyze this photo right now. You can retry or add items manually on the right.",
         });
         return;
       }
 
-      // Public Demo Mode: show synthetic physical table photo + clearly labeled recorded vision bounding boxes
-      if (!previewUrl) {
-        setPreviewUrl("/sample-donation-table.svg");
-      }
-      populateRowsFromExtraction(RECORDED_DONATION_FIXTURE.items, {
-        mode: "RECORDED_DEMO",
-        modelId: "sample-vision-output (Sandbox)",
-        sceneSummary: RECORDED_DONATION_FIXTURE.sceneSummary,
-        warnings: RECORDED_DONATION_FIXTURE.warnings,
+      const rawCount = data.extraction.items.length;
+      const totalUnits = data.extraction.items.reduce(
+        (sum: number, i: DonationDetectedItem) => sum + (i.visibleQuantity || 0),
+        0
+      );
+      populateRowsFromExtraction(data.extraction.items, {
+        mode: "LIVE_GEMINI",
+        modelId: data.modelId,
+        sceneSummary: data.extraction.sceneSummary,
+        warnings: data.extraction.warnings,
       });
       setFeedback({
-        type: "info",
-        text: "Loaded sample table photo with simulated vision boxes (8 water bottles + 4 biscuit packets). Review and confirm below.",
+        type: "success",
+        text: `Live Gemini Vision (${data.modelId}) detected ${totalUnits} visible unit(s) across ${rawCount} detection(s) in ${data.durationMs} ms. Review and confirm below.`,
       });
     } finally {
       setAnalyzing(false);
@@ -403,31 +479,29 @@ export default function DonationsIntakePage() {
               onChange={(e) => void handleFileSelect(e.target.files?.[0])}
             />
             {previewUrl ? (
-              <div className="relative inline-block w-full">
+              <div className="relative inline-block max-w-full">
                 <img
                   src={previewUrl}
                   alt="Uploaded physical donation preview"
-                  className="w-full max-h-72 object-contain rounded-lg border border-slate-200 bg-white"
+                  className="block max-w-full max-h-72 w-auto h-auto rounded-lg border border-slate-200 bg-white"
                 />
-                {/* Genuine model bounding-box overlay when provided */}
-                {rows.map((r) =>
-                  r.boundingBox ? (
-                    <div
-                      key={r.localId}
-                      style={{
-                        top: `${r.boundingBox.ymin / 10}%`,
-                        left: `${r.boundingBox.xmin / 10}%`,
-                        height: `${(r.boundingBox.ymax - r.boundingBox.ymin) / 10}%`,
-                        width: `${(r.boundingBox.xmax - r.boundingBox.xmin) / 10}%`,
-                      }}
-                      className="absolute border-2 border-teal-400 bg-teal-500/10 rounded pointer-events-none"
-                    >
-                      <span className="bg-[#0B192C]/90 text-teal-300 text-[10px] font-mono-data px-1.5 py-0.5 rounded-br">
-                        {r.detectedQuantity}× {r.detectedName.split(" ")[0]}
-                      </span>
-                    </div>
-                  ) : null
-                )}
+                {/* Pixel-accurate Gemini Vision bounding-box overlays */}
+                {detectedBoxes.map((b) => (
+                  <div
+                    key={b.id}
+                    style={{
+                      top: `${b.box.ymin / 10}%`,
+                      left: `${b.box.xmin / 10}%`,
+                      height: `${(b.box.ymax - b.box.ymin) / 10}%`,
+                      width: `${(b.box.xmax - b.box.xmin) / 10}%`,
+                    }}
+                    className="absolute border-2 border-teal-400 bg-teal-500/15 rounded pointer-events-none"
+                  >
+                    <span className="bg-[#0B192C]/90 text-teal-300 text-[10px] font-mono-data px-1 py-0.5 rounded-br leading-none inline-block">
+                      {b.label}
+                    </span>
+                  </div>
+                ))}
               </div>
             ) : (
               <div className="space-y-2 py-4">
@@ -452,10 +526,10 @@ export default function DonationsIntakePage() {
               className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 transition-colors cursor-pointer"
             >
               <FileImage className="w-3.5 h-3.5" />
-              1-Click: Load Sample Flood Table Photo
+              1-Click: Load Real Sample Photo
             </button>
             <span className="text-[11px] text-slate-500">
-              No photo handy? Try the sample table.
+              Or upload any real photo from your phone.
             </span>
           </div>
 
@@ -480,10 +554,8 @@ export default function DonationsIntakePage() {
           >
             <Sparkles className="w-4 h-4 text-teal-300" />
             {analyzing
-              ? "Analyzing Photo with Gemini..."
-              : mode === "LIVE"
-                ? "Extract with Gemini Vision"
-                : "Preview Sample Vision Extraction"}
+              ? "Analyzing Photo with Gemini Vision..."
+              : "Extract Items with Live Gemini Vision"}
           </Button>
 
           {aiMeta && (
@@ -535,7 +607,7 @@ export default function DonationsIntakePage() {
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="font-bold text-slate-900 text-sm">
-                2. Human Verification Queue (Mandatory Gate)
+                2. Volunteer Verification Queue
               </h2>
               <p className="text-xs text-slate-500">
                 Unverified, expired, or damaged items never enter allocatable

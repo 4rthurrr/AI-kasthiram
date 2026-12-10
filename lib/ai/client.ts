@@ -62,6 +62,8 @@ function getTaskModelChain(
           "gemini-3.6-flash",
           "gemini-3.5-flash-lite",
           "gemini-3.1-flash-lite",
+          "gemini-flash-latest",
+          "gemini-flash-lite-latest",
         ]
       : taskProfile === "public_request"
         ? [
