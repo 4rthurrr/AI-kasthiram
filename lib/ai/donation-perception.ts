@@ -138,7 +138,8 @@ export async function analyzeDonationImage(input: {
         responseMimeType: "application/json",
         responseSchema: DONATION_SCHEMA,
         temperature: 0.1,
-        maxOutputTokens: 1500,
+        maxOutputTokens: 2500,
+        thinkingConfig: { thinkingBudget: 0 },
       },
     },
     {

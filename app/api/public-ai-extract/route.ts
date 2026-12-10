@@ -45,24 +45,24 @@ function deterministicTrilingualFallback(
 ): HouseholdExtractionResponse {
   const lower = text.toLowerCase();
   const noCook =
-    /no\s*cook|cannot\s*cook|can't\s*cook|flooded\s*kitchen|no\s*gas|උයන්න\s*බැ|කුස්සිය\s*යට|ගෑස්\s*නැ|සமைக்க\s*முடிய|சமைக்க\s*முடிய|அடுப்பு/i.test(
+    /no\s*cook|cannot\s*cook|can't\s*cook|flooded\s*kitchen|no\s*gas|uyanna\s*b[ae]|kussiya\s*yata|gas\s*na|උයන්න\s*බැ|කුස්සිය\s*යට|ගෑස්\s*නැ|සமைக்க\s*முடிய|சமைக்க\s*முடிய|அடுப்பு/i.test(
       text
     );
 
   const wantsDiapersM = /size\s*m|m\s*diaper|diaper.*m|ඩයපර්.*m|டயப்பர்.*m/i.test(text);
   const wantsDiapersL = !wantsDiapersM && /size\s*l|l\s*diaper|diaper.*l/i.test(text);
-  const wantsDiapersAny = /diaper|baby|infant|ඩයපර්|බබා|ළදරු|டயப்பர்|குழந்தை/i.test(text);
+  const wantsDiapersAny = /diaper|baby|infant|baba|ඩයපර්|බබා|ළදරු|டயப்பர்|குழந்தை/i.test(text);
 
-  const sizeMatch = text.match(/(\d+)\s*(people|members|persons|family|දෙනෙක්|පවුලේ|பேர்)/i);
+  const sizeMatch = text.match(/(\d+)\s*(people|members|persons|family|denek|janayak|දෙනෙක්|පවුලේ|பேர்)/i);
   const familySize = sizeMatch
     ? Math.max(1, Math.min(20, parseInt(sizeMatch[1], 10)))
     : 4;
 
   const items: HouseholdExtractionResponse["requestedItems"] = [];
 
-  if (/water|වතුර|බොන්න|குடிநீர்|தண்ணீர்|litre|liter|bottle/i.test(text) || items.length === 0) {
-    const literMatch = text.match(/(\d+)\s*(l\b|litre|liter|ලීටර්|லீட்டர்)/i);
-    const bottleMatch = text.match(/(\d+)\s*(bottle|බෝතල්|போத்தல்)/i);
+  if (/water|wathura|bonna|වතුර|බොන්න|குடிநீர்|தண்ணீர்|litre|liter|bottle/i.test(text) || items.length === 0) {
+    const literMatch = text.match(/(\d+)\s*(?:k\b)?\s*(l\b|litre|liter|ලීටර්|லீட்டர்)/i);
+    const bottleMatch = text.match(/(\d+)\s*(?:k\b)?\s*(bottle|bothal|බෝතල්|போத்தல்)/i);
     const qty = bottleMatch
       ? parseInt(bottleMatch[1], 10)
       : literMatch
@@ -80,7 +80,9 @@ function deterministicTrilingualFallback(
   }
 
   if (/biscuit|ready|eat|බිස්කට්|பிஸ்கட்/i.test(text) || noCook) {
-    const bMatch = text.match(/(\d+)\s*(biscuit|packet|පැකට්|பாக்கெட்)/i);
+    const bMatch =
+      text.match(/biscuits?\s*(?:packet|pkt)?\s*(\d+)/i) ??
+      text.match(/(\d+)\s*(?:k\b)?\s*(?:biscuit|packet|පැකට්|பாக்கெட்)/i);
     items.push({
       productName: "Cream Cracker Biscuits (Ready-to-eat)",
       normalizedCategory: "READY_TO_EAT",
@@ -94,8 +96,8 @@ function deterministicTrilingualFallback(
     });
   }
 
-  if (!noCook && /rice|හාල්|සහල්|அரிசி/i.test(text)) {
-    const rMatch = text.match(/(\d+)\s*(kg|kilo|කිලෝ|கிலோ)/i);
+  if (!noCook && /rice|haal|sahal|හාල්|සහල්|அரிசி/i.test(text)) {
+    const rMatch = text.match(/(\d+)\s*(?:k\b)?\s*(kg|kilo|කිලෝ|கிலோ)/i);
     items.push({
       productName: "White Samba Rice (1 kg sealed packet)",
       normalizedCategory: "STAPLE_FOOD",
@@ -107,7 +109,7 @@ function deterministicTrilingualFallback(
     });
   }
 
-  if (/soap|hygiene|සබන්|சோப்பு/i.test(text)) {
+  if (/soap|saban|hygiene|සබන්|சோப்பு/i.test(text)) {
     items.push({
       productName: "Antiseptic Hygiene Soap",
       normalizedCategory: "HYGIENE",
@@ -121,10 +123,13 @@ function deterministicTrilingualFallback(
 
   if (wantsDiapersM || wantsDiapersL || wantsDiapersAny) {
     const size = wantsDiapersL ? "L" : "M";
+    const dMatch =
+      text.match(/diapers?\s*(?:size\s*[ml]\s*)?(\d+)/i) ??
+      text.match(/(\d+)\s*(?:k\b)?\s*(?:size\s*[ml]\s*)?diapers?/i);
     items.push({
       productName: size === "M" ? "Infant Diapers — Size M" : "Infant Diapers — Size L",
       normalizedCategory: "INFANT_CARE",
-      requestedQuantity: 8,
+      requestedQuantity: dMatch ? Math.max(1, Math.min(30, parseInt(dMatch[1], 10))) : 8,
       unit: "piece",
       compatibilityTag: size === "M" ? "diaper-size-m" : "diaper-size-l",
       sourceEvidence: `Matched infant diaper request (Size ${size})`,
@@ -132,7 +137,7 @@ function deterministicTrilingualFallback(
     });
   }
 
-  // Open-ended extra flood relief items (beyond the 5 standard pre-stocked items)
+  // Open-ended extra flood relief items (beyond the 5 standard pre-stocked items, incl. Singlish)
   const extraMatchers: Array<{
     regex: RegExp;
     name: string;
@@ -140,22 +145,24 @@ function deterministicTrilingualFallback(
     unit: string;
     defaultQty: number;
   }> = [
-    { regex: /mosquito\s*net|මදුරු\s*දැල|கொசு\s*வலை/i, name: "Mosquito Net", category: "SHELTER_NFI", unit: "piece", defaultQty: 2 },
-    { regex: /blanket|bed\s*sheet|පොරවන|ඇඳ\s*ඇතිරිලි|போர்வை/i, name: "Blankets", category: "SHELTER_NFI", unit: "piece", defaultQty: 2 },
-    { regex: /torch|flashlight|flash\s*light|ටෝච්|විදුලි\s*පන්දම|டார்ச்/i, name: "Flashlight / Torch", category: "SHELTER_NFI", unit: "unit", defaultQty: 1 },
-    { regex: /sanitary\s*pad|pads|සනීපාරක්ෂක|நாப்கின்/i, name: "Sanitary Pads", category: "HYGIENE", unit: "packet", defaultQty: 2 },
-    { regex: /candle|matches|ඉටිපන්දම්|ගිනිපෙට්ටි|மெழுகுவர்த்தி/i, name: "Candles & Matches", category: "SHELTER_NFI", unit: "pack", defaultQty: 2 },
-    { regex: /first\s*aid|bandage|panadol|medicine|ors|ප්‍රථමාධාර|බෙහෙත්|முதலுதவி/i, name: "Basic First Aid / Medical Review", category: "MEDICAL_FIRST_AID", unit: "kit", defaultQty: 1 },
-    { regex: /mat\b|sleeping\s*mat|පැදුර|பாய்/i, name: "Sleeping Mat", category: "SHELTER_NFI", unit: "piece", defaultQty: 2 },
+    { regex: /mosquito\s*nets?|maduru\s*d[ae]l|මදුරු\s*දැල|கொசு\s*வலை/i, name: "Mosquito Net", category: "SHELTER_NFI", unit: "piece", defaultQty: 2 },
+    { regex: /blankets?|bed\s*sheets?|porawana|පොරවන|ඇඳ\s*ඇතිරිලි|போர்வை/i, name: "Blankets", category: "SHELTER_NFI", unit: "piece", defaultQty: 2 },
+    { regex: /torch(?:es)?|flash\s*lights?|ටෝච්|විදුලි\s*පන්දම|டார்ச்/i, name: "Flashlight / Torch", category: "SHELTER_NFI", unit: "unit", defaultQty: 1 },
+    { regex: /sanitary\s*pads?|pads|සනීපාරක්ෂක|நாப்கின்/i, name: "Sanitary Pads", category: "HYGIENE", unit: "packet", defaultQty: 2 },
+    { regex: /candles?|matches|itipandam|ඉටිපන්දම්|ගිනිපෙට්ටි|மெழுகுவர்த்தி/i, name: "Candles & Matches", category: "SHELTER_NFI", unit: "pack", defaultQty: 2 },
+    { regex: /first\s*aid|bandage|panadol|medicine|beheth|ors|ප්‍රථමාධාර|බෙහෙත්|முதலுதவி/i, name: "Basic First Aid / Medical Review", category: "MEDICAL_FIRST_AID", unit: "kit", defaultQty: 1 },
+    { regex: /sleeping\s*mats?|padura|\bmat\b|පැදුර|பாய்/i, name: "Sleeping Mat", category: "SHELTER_NFI", unit: "piece", defaultQty: 2 },
   ];
 
   for (const matcher of extraMatchers) {
     if (matcher.regex.test(text)) {
-      const qtyMatch = text.match(new RegExp(`(\\d+)\\s*(?:x\\s*)?${matcher.regex.source}`, "i"));
+      const beforeMatch = text.match(new RegExp(`(\\d+)\\s*(?:k\\b|x\\s*)?${matcher.regex.source}`, "i"));
+      const afterMatch = text.match(new RegExp(`${matcher.regex.source}\\s*(\\d+)`, "i"));
+      const parsedQty = beforeMatch?.[1] ?? afterMatch?.[1];
       items.push({
         productName: matcher.name,
         normalizedCategory: matcher.category,
-        requestedQuantity: qtyMatch ? Math.max(1, Math.min(20, parseInt(qtyMatch[1], 10))) : matcher.defaultQty,
+        requestedQuantity: parsedQty ? Math.max(1, Math.min(20, parseInt(parsedQty, 10))) : matcher.defaultQty,
         unit: matcher.unit,
         compatibilityTag: null,
         sourceEvidence: `Detected extra non-catalog need (${matcher.name}) in family message`,
@@ -189,8 +196,10 @@ function deterministicTrilingualFallback(
     ? "Sinhala (si-LK)"
     : /[\u0B80-\u0BFF]/.test(text)
       ? "Tamil (ta-LK)"
-      : lower.includes("api ") || lower.includes("naha")
-        ? "Sinhala-English Code-Mix"
+      : /\b(api|ape|gedara|denek|wathura|uyanna|kussiya|maduru|innawa|naha|baa)\b/i.test(
+            lower
+          )
+        ? "Singlish (si-en)"
         : langHint === "si"
           ? "Sinhala"
           : langHint === "ta"

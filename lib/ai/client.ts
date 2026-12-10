@@ -97,6 +97,7 @@ function isTransientHighDemandError(err: unknown): boolean {
   const lower = (err instanceof Error ? err.message : String(err)).toLowerCase();
   return (
     lower.includes("503") ||
+    lower.includes("500") ||
     lower.includes("unavailable") ||
     lower.includes("high demand") ||
     lower.includes("overloaded") ||
@@ -105,10 +106,17 @@ function isTransientHighDemandError(err: unknown): boolean {
   );
 }
 
+const SECONDARY_FREE_FLASH_CHAIN = [
+  "gemini-3.5-flash",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+];
+
 /**
  * Calls Gemini with primary free-tier model (e.g., gemini-3.8-flash) and transparently
- * falls back ONLY on transient 503/timeout congestion to an allowlisted free-tier Flash
- * model (e.g., gemini-3.5-flash). Always reports the exact modelId that actually executed.
+ * falls back ONLY on transient 503/timeout congestion through strictly allowlisted
+ * free-tier Flash models (e.g., gemini-3.5-flash -> gemini-2.5-flash -> gemini-2.5-flash-lite).
+ * Always reports the exact modelId that actually executed. Never uses paid models.
  */
 export async function generateContentWithFreeFallback(
   ai: GoogleGenAI,
@@ -126,38 +134,46 @@ export async function generateContentWithFreeFallback(
 }> {
   const cfg = getGeminiConfig();
   const primary = options.primaryModel ?? cfg.modelId;
-  const fallback =
+  const configuredFallback =
     options.fallbackModel !== undefined ? options.fallbackModel : cfg.fallbackModelId;
 
-  const primaryTimeout = fallback
-    ? Math.min(18_000, Math.max(8_000, Math.floor(options.timeoutMs * 0.45)))
-    : options.timeoutMs;
-
-  try {
-    const response = await withTimeout(
-      ai.models.generateContent({
-        ...paramsWithoutModel,
-        model: primary,
-      }),
-      primaryTimeout,
-      `${options.label} (${primary})`
-    );
-    return { response, modelUsed: primary, fallbackTriggered: false };
-  } catch (primaryErr) {
-    if (!fallback || !isTransientHighDemandError(primaryErr)) {
-      throw primaryErr;
-    }
-    const fallbackTimeout = Math.max(10_000, options.timeoutMs - primaryTimeout + 5_000);
-    const response = await withTimeout(
-      ai.models.generateContent({
-        ...paramsWithoutModel,
-        model: fallback,
-      }),
-      fallbackTimeout,
-      `${options.label} (${fallback} fallback)`
-    );
-    return { response, modelUsed: fallback, fallbackTriggered: true };
+  const candidates: string[] = [primary];
+  if (configuredFallback && !candidates.includes(configuredFallback) && FREE_FLASH_ALLOWLIST.has(configuredFallback)) {
+    candidates.push(configuredFallback);
   }
+  for (const m of SECONDARY_FREE_FLASH_CHAIN) {
+    if (!candidates.includes(m) && FREE_FLASH_ALLOWLIST.has(m)) {
+      candidates.push(m);
+    }
+  }
+
+  let lastErr: unknown;
+  for (let i = 0; i < candidates.length; i++) {
+    const model = candidates[i];
+    const isLast = i === candidates.length - 1;
+    const stepTimeout = isLast
+      ? Math.max(10_000, Math.min(22_000, options.timeoutMs))
+      : Math.min(14_000, Math.max(7_000, Math.floor(options.timeoutMs * 0.35)));
+
+    try {
+      const response = await withTimeout(
+        ai.models.generateContent({
+          ...paramsWithoutModel,
+          model,
+        }),
+        stepTimeout,
+        `${options.label} (${model})`
+      );
+      return { response, modelUsed: model, fallbackTriggered: i > 0 };
+    } catch (err) {
+      lastErr = err;
+      if (isLast || !isTransientHighDemandError(err)) {
+        throw err;
+      }
+    }
+  }
+
+  throw lastErr instanceof Error ? lastErr : new Error("All free-tier Gemini models unavailable");
 }
 
 export function classifyGeminiError(err: unknown): {

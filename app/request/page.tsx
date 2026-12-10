@@ -67,7 +67,7 @@ interface CustomRequestedItem {
   quantity: number;
   unit: string;
   category: string;
-  fromAi?: boolean;
+  source?: "AI" | "OFFLINE" | "MANUAL";
 }
 
 const QUICK_CUSTOM_ITEMS: Array<{
@@ -417,7 +417,7 @@ export default function PublicFloodRequestPage() {
             quantity: Math.max(1, Math.min(20, item.requestedQuantity || 1)),
             unit: (item.unit || "item").slice(0, 30),
             category: item.normalizedCategory || "OTHER",
-            fromAi: true,
+            source: meta.mode === "LIVE_GEMINI" ? "AI" : "OFFLINE",
           });
         }
       }
@@ -618,7 +618,7 @@ export default function PublicFloodRequestPage() {
           quantity: Math.max(1, Math.min(30, qty)),
           unit,
           category,
-          fromAi: false,
+          source: "MANUAL",
         },
       ];
     });
@@ -1314,11 +1314,15 @@ export default function PublicFloodRequestPage() {
                             <span className="font-bold text-xs sm:text-sm text-slate-900 truncate">
                               {ci.name}
                             </span>
-                            {ci.fromAi && (
+                            {ci.source === "AI" ? (
                               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">
                                 AI Extracted
                               </span>
-                            )}
+                            ) : ci.source === "OFFLINE" ? (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                                Offline Parsed
+                              </span>
+                            ) : null}
                           </div>
                           <div className="text-[11px] text-slate-500">
                             {ci.unit} · Custom request for volunteers

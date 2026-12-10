@@ -85,7 +85,8 @@ export async function generateMultilingualAppeal(input: {
         responseMimeType: "application/json",
         responseSchema: APPEAL_SCHEMA,
         temperature: 0.2,
-        maxOutputTokens: 1400,
+        maxOutputTokens: 2500,
+        thinkingConfig: { thinkingBudget: 0 },
       },
     },
     {

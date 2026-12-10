@@ -154,7 +154,8 @@ export async function analyzeHouseholdRequest(input: {
         responseMimeType: "application/json",
         responseSchema: HOUSEHOLD_SCHEMA,
         temperature: 0.1,
-        maxOutputTokens: 1500,
+        maxOutputTokens: 2500,
+        thinkingConfig: { thinkingBudget: 0 },
       },
     },
     {
