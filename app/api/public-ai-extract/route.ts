@@ -1,0 +1,278 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { isLiveAiAvailable } from "@/lib/ai/client";
+import { analyzeHouseholdRequest } from "@/lib/ai/household-understanding";
+import { DEMO_PRODUCTS } from "@/lib/demo/fixtures";
+import type { HouseholdExtractionResponse } from "@/lib/schemas/ai";
+
+export const maxDuration = 60;
+export const dynamic = "force-dynamic";
+
+const ALLOWED_AUDIO_MIME = new Set([
+  "audio/webm",
+  "audio/webm;codecs=opus",
+  "audio/ogg",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+]);
+
+const PublicExtractSchema = z
+  .object({
+    text: z.string().max(600).optional(),
+    audioBase64: z.string().max(2_400_000).optional(),
+    audioMimeType: z
+      .string()
+      .refine((m) => ALLOWED_AUDIO_MIME.has(m.toLowerCase()), {
+        message: "Unsupported audio recording format",
+      })
+      .optional(),
+    languageHint: z.enum(["en", "si", "ta"]).default("en"),
+  })
+  .refine((d) => Boolean(d.text?.trim() || d.audioBase64), {
+    message: "Speak a short voice note or type what your family needs.",
+  });
+
+/**
+ * Clean deterministic offline fallback parser (ONLY used if public daily Gemini budget
+ * is exhausted or Gemini is temporarily unreachable — clearly labeled OFFLINE_PARSER).
+ */
+function deterministicTrilingualFallback(
+  text: string,
+  langHint: "en" | "si" | "ta"
+): HouseholdExtractionResponse {
+  const lower = text.toLowerCase();
+  const noCook =
+    /no\s*cook|cannot\s*cook|can't\s*cook|flooded\s*kitchen|no\s*gas|උයන්න\s*බැ|කුස්සිය\s*යට|ගෑස්\s*නැ|සமைக்க\s*முடிய|சமைக்க\s*முடிய|அடுப்பு/i.test(
+      text
+    );
+
+  const wantsDiapersM = /size\s*m|m\s*diaper|diaper.*m|ඩයපර්.*m|டயப்பர்.*m/i.test(text);
+  const wantsDiapersL = !wantsDiapersM && /size\s*l|l\s*diaper|diaper.*l/i.test(text);
+  const wantsDiapersAny = /diaper|baby|infant|ඩයපර්|බබා|ළදරු|டயப்பர்|குழந்தை/i.test(text);
+
+  const sizeMatch = text.match(/(\d+)\s*(people|members|persons|family|දෙනෙක්|පවුලේ|பேர்)/i);
+  const familySize = sizeMatch
+    ? Math.max(1, Math.min(20, parseInt(sizeMatch[1], 10)))
+    : 4;
+
+  const items: HouseholdExtractionResponse["requestedItems"] = [];
+
+  if (/water|වතුර|බොන්න|குடிநீர்|தண்ணீர்|litre|liter|bottle/i.test(text) || items.length === 0) {
+    const literMatch = text.match(/(\d+)\s*(l\b|litre|liter|ලීටර්|லீட்டர்)/i);
+    const bottleMatch = text.match(/(\d+)\s*(bottle|බෝතල්|போத்தல்)/i);
+    const qty = bottleMatch
+      ? parseInt(bottleMatch[1], 10)
+      : literMatch
+        ? parseInt(literMatch[1], 10) * 2
+        : 6;
+    items.push({
+      productName: "Bottled Drinking Water (500 ml sealed)",
+      normalizedCategory: "DRINKING_WATER",
+      requestedQuantity: Math.max(2, Math.min(24, qty)),
+      unit: "500 ml bottle",
+      compatibilityTag: null,
+      sourceEvidence: "Matched water requirement from family message",
+      uncertainty: "MEDIUM",
+    });
+  }
+
+  if (/biscuit|ready|eat|බිස්කට්|பிஸ்கட்/i.test(text) || noCook) {
+    const bMatch = text.match(/(\d+)\s*(biscuit|packet|පැකට්|பாக்கெட்)/i);
+    items.push({
+      productName: "Cream Cracker Biscuits (Ready-to-eat)",
+      normalizedCategory: "READY_TO_EAT",
+      requestedQuantity: bMatch ? Math.max(1, Math.min(12, parseInt(bMatch[1], 10))) : noCook ? 4 : 2,
+      unit: "packet",
+      compatibilityTag: null,
+      sourceEvidence: noCook
+        ? "Ready-to-eat biscuits suggested due to no cooking access"
+        : "Matched biscuit request from family message",
+      uncertainty: "MEDIUM",
+    });
+  }
+
+  if (!noCook && /rice|හාල්|සහල්|அரிசி/i.test(text)) {
+    const rMatch = text.match(/(\d+)\s*(kg|kilo|කිලෝ|கிலோ)/i);
+    items.push({
+      productName: "White Samba Rice (1 kg sealed packet)",
+      normalizedCategory: "STAPLE_FOOD",
+      requestedQuantity: rMatch ? Math.max(1, Math.min(15, parseInt(rMatch[1], 10))) : 4,
+      unit: "1 kg packet",
+      compatibilityTag: null,
+      sourceEvidence: "Matched rice request from family message",
+      uncertainty: "MEDIUM",
+    });
+  }
+
+  if (/soap|hygiene|සබන්|சோப்பு/i.test(text)) {
+    items.push({
+      productName: "Antiseptic Hygiene Soap",
+      normalizedCategory: "HYGIENE",
+      requestedQuantity: 2,
+      unit: "bar",
+      compatibilityTag: null,
+      sourceEvidence: "Matched hygiene soap request",
+      uncertainty: "MEDIUM",
+    });
+  }
+
+  if (wantsDiapersM || wantsDiapersL || wantsDiapersAny) {
+    const size = wantsDiapersL ? "L" : "M";
+    items.push({
+      productName: size === "M" ? "Infant Diapers — Size M" : "Infant Diapers — Size L",
+      normalizedCategory: "INFANT_CARE",
+      requestedQuantity: 8,
+      unit: "piece",
+      compatibilityTag: size === "M" ? "diaper-size-m" : "diaper-size-l",
+      sourceEvidence: `Matched infant diaper request (Size ${size})`,
+      uncertainty: wantsDiapersM || wantsDiapersL ? "LOW" : "MEDIUM",
+    });
+  }
+
+  const constraints: HouseholdExtractionResponse["operationalConstraints"] = [];
+  if (noCook) {
+    constraints.push({
+      constraintType: "NO_COOKING_FACILITIES",
+      label: "No cooking facilities — exclude uncooked staples",
+      excludedRequiresCooking: true,
+      requiredCompatibilityTag: null,
+      sourceEvidence: "Detected flooded kitchen / no cooking access in message",
+    });
+  }
+  if (wantsDiapersM || wantsDiapersL) {
+    const tag = wantsDiapersL ? "diaper-size-l" : "diaper-size-m";
+    constraints.push({
+      constraintType: "PRODUCT_COMPATIBILITY",
+      label: `Infant diapers must be Size ${wantsDiapersL ? "L" : "M"} only`,
+      excludedRequiresCooking: false,
+      requiredCompatibilityTag: tag,
+      sourceEvidence: `Explicit diaper size detected in message`,
+    });
+  }
+
+  const detectedLang = /[\u0D80-\u0DFF]/.test(text)
+    ? "Sinhala (si-LK)"
+    : /[\u0B80-\u0BFF]/.test(text)
+      ? "Tamil (ta-LK)"
+      : lower.includes("api ") || lower.includes("naha")
+        ? "Sinhala-English Code-Mix"
+        : langHint === "si"
+          ? "Sinhala"
+          : langHint === "ta"
+            ? "Tamil"
+            : "English";
+
+  return {
+    detectedLanguage: detectedLang,
+    suggestedHouseholdCode: "HH-PUB",
+    explicitlyReportedHouseholdSize: familySize,
+    requestedItems: items,
+    operationalConstraints: constraints,
+    ambiguities: [],
+    clarificationQuestions: [],
+    translatedEnglishSummary: text.trim().slice(0, 220),
+  };
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = PublicExtractSchema.parse(await req.json());
+    const catalogDescription = DEMO_PRODUCTS.map(
+      (p) =>
+        `${p.name} [unit: ${p.distributionUnit}, ${p.packageQuantity} ${p.baseUnit}${p.compatibilityTag ? `, tag: ${p.compatibilityTag}` : ""}]`
+    ).join("; ");
+
+    // 1. Check live Gemini availability + atomic public daily quota (strictly separate from team quota)
+    let canUseLiveGemini = isLiveAiAvailable();
+    if (canUseLiveGemini) {
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+      if (url && key) {
+        const supabase = createClient(url, key, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const dailyLimit = Number(
+          process.env.AI_MAX_PUBLIC_REQUESTS_PER_DAY ?? 30
+        );
+        const { data, error } = await supabase.rpc("reserve_public_ai_quota", {
+          p_daily_limit: dailyLimit,
+        });
+        if (error || !(data as { allowed?: boolean } | null)?.allowed) {
+          canUseLiveGemini = false;
+        }
+      }
+    }
+
+    // 2. Call Live Google Gemini (Voice Note Audio OR Multilingual Text)
+    if (canUseLiveGemini) {
+      try {
+        // Normalize codec suffix like "audio/webm;codecs=opus" -> "audio/webm" for Gemini inlineData
+        const cleanMime = body.audioMimeType
+          ? body.audioMimeType.split(";")[0].trim()
+          : undefined;
+
+        const result = await analyzeHouseholdRequest({
+          text: body.text,
+          mediaBase64: body.audioBase64,
+          mediaMimeType: cleanMime,
+          suggestedCode: "HH-PUB",
+          catalogDescription,
+        });
+
+        return NextResponse.json({
+          mode: "LIVE_GEMINI",
+          modelId: result.modelId,
+          durationMs: result.durationMs,
+          extraction: result.extraction,
+        });
+      } catch {
+        // If audio failed and there's no text, return explicit error; if text exists, fall back cleanly
+        if (!body.text?.trim()) {
+          return NextResponse.json(
+            {
+              error:
+                "Voice extraction timed out on Gemini. Please tap the items below or try typing a short note.",
+            },
+            { status: 503 }
+          );
+        }
+      }
+    }
+
+    // 3. Honest Offline Deterministic Fallback (when public daily Gemini budget is reached or text-only fallback)
+    if (!body.text?.trim()) {
+      return NextResponse.json(
+        {
+          error:
+            "Daily free-tier public voice AI budget reached. Please type a short note or tap the supplies below.",
+        },
+        { status: 429 }
+      );
+    }
+
+    const fallback = deterministicTrilingualFallback(
+      body.text,
+      body.languageHint
+    );
+    return NextResponse.json({
+      mode: "OFFLINE_PARSER",
+      modelId: "deterministic-trilingual-parser (Quota Protected)",
+      durationMs: 2,
+      extraction: fallback,
+    });
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      return NextResponse.json(
+        { error: "Please record a short voice note (< 25s) or type a brief message." },
+        { status: 400 }
+      );
+    }
+    return NextResponse.json(
+      { error: "Could not process request. You can still tap items manually below." },
+      { status: 500 }
+    );
+  }
+}
