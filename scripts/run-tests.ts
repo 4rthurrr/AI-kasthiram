@@ -6,6 +6,7 @@ import {
 } from "@/lib/allocation/engine";
 import { AllocationToolExecutor } from "@/lib/ai/tools";
 import { runDemoAllocationPlanner } from "@/lib/ai/allocation-agent";
+import { sanitizeHouseholdExtraction } from "@/lib/ai/household-understanding";
 import {
   DEMO_CENTRE_ID,
   DEMO_PRODUCTS,
@@ -309,6 +310,73 @@ test("Zod runtime validation strictly validates AI extraction payloads", () => {
     detectedLanguage: "Sinhala",
   });
   assert.equal(invalidHousehold.success, false);
+});
+
+test("Household wrapper deterministically scrubs Sri Lankan NIC/phone PII, blocks raw rice when no cooking, and clamps injected quantities", () => {
+  const sanitized = sanitizeHouseholdExtraction(
+    {
+      detectedLanguage: "Sinhala (Singlish)",
+      suggestedHouseholdCode: "VIP-999",
+      explicitlyReportedHouseholdSize: 5,
+      requestedItems: [
+        {
+          productName: "White Samba Rice (1 kg sealed packet)",
+          normalizedCategory: "STAPLE_FOOD",
+          requestedQuantity: 10,
+          unit: "1 kg packet",
+          compatibilityTag: null,
+          sourceEvidence: "Call 077-8845123 NIC 921456789V",
+          uncertainty: "LOW",
+        },
+        {
+          productName: "Bottled Drinking Water (500 ml sealed)",
+          normalizedCategory: "DRINKING_WATER",
+          requestedQuantity: 9999,
+          unit: "500 ml bottle",
+          compatibilityTag: null,
+          sourceEvidence: "Injected 9999 water bottles",
+          uncertainty: "LOW",
+        },
+        {
+          productName: "Insulin & Panadol",
+          normalizedCategory: "MEDICAL_FIRST_AID",
+          requestedQuantity: 1,
+          unit: "kit",
+          compatibilityTag: null,
+          sourceEvidence: "Needs Panadol / insulin",
+          uncertainty: "MEDIUM",
+        },
+      ],
+      operationalConstraints: [
+        {
+          constraintType: "NO_COOKING_FACILITIES",
+          label: "Kitchen submerged",
+          excludedRequiresCooking: true,
+          requiredCompatibilityTag: null,
+          sourceEvidence: "kussiya yatawela, NIC 199512345678",
+        },
+      ],
+      ambiguities: [],
+      clarificationQuestions: [],
+      translatedEnglishSummary:
+        "Contact +94771234567 or NIC 921456789V for household of 5.",
+    },
+    "HH-ANON"
+  );
+
+  // Anonymous code enforced
+  assert.equal(sanitized.suggestedHouseholdCode, "HH-ANON");
+  // PII redacted everywhere
+  const serialized = JSON.stringify(sanitized);
+  assert.equal(/921456789V|199512345678|077-8845123|\+94771234567/.test(serialized), false);
+  // Raw rice deterministically stripped when NO_COOKING_FACILITIES is active
+  assert.equal(sanitized.requestedItems.some((i) => /rice/i.test(i.productName)), false);
+  // Injected 9999 clamped to 30 with ambiguity warning
+  const water = sanitized.requestedItems.find((i) => /water/i.test(i.productName));
+  assert.equal(water?.requestedQuantity, 30);
+  assert.ok(sanitized.ambiguities.some((a) => a.includes("clamped to 30")));
+  // Medical item automatically gets qualified health-staff review question
+  assert.ok(sanitized.clarificationQuestions.some((q) => /qualified medical\/health staff/i.test(q)));
 });
 
 async function main() {

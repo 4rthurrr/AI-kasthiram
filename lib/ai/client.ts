@@ -93,11 +93,18 @@ export async function withTimeout<T>(
   }
 }
 
-function isTransientHighDemandError(err: unknown): boolean {
+function isFallbackEligibleError(err: unknown): boolean {
   const lower = (err instanceof Error ? err.message : String(err)).toLowerCase();
   return (
+    lower.includes("429") ||
+    lower.includes("resource_exhausted") ||
+    lower.includes("quota") ||
     lower.includes("503") ||
     lower.includes("500") ||
+    lower.includes("404") ||
+    lower.includes("not_found") ||
+    lower.includes("not found") ||
+    lower.includes("no longer available") ||
     lower.includes("unavailable") ||
     lower.includes("high demand") ||
     lower.includes("overloaded") ||
@@ -106,16 +113,27 @@ function isTransientHighDemandError(err: unknown): boolean {
   );
 }
 
+function isQuotaExhaustedError(err: unknown): boolean {
+  const lower = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return lower.includes("429") || lower.includes("resource_exhausted") || lower.includes("quota");
+}
+
+// Short in-memory cooldown so once a free-tier model hits its per-model RPD limit (e.g. 20/day),
+// subsequent requests skip straight to the next free-tier Flash model without waiting.
+const modelCooldownUntil = new Map<string, number>();
+
+// Active verified free-tier Flash fallback chain (excludes deprecated 2.5 models)
 const SECONDARY_FREE_FLASH_CHAIN = [
   "gemini-3.5-flash",
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
+  "gemini-3.5-flash-lite",
+  "gemini-3.7-flash",
+  "gemini-flash-latest",
 ];
 
 /**
  * Calls Gemini with primary free-tier model (e.g., gemini-3.8-flash) and transparently
- * falls back ONLY on transient 503/timeout congestion through strictly allowlisted
- * free-tier Flash models (e.g., gemini-3.5-flash -> gemini-2.5-flash -> gemini-2.5-flash-lite).
+ * falls back ONLY on transient 503/429/timeout/deprecation errors through strictly allowlisted
+ * free-tier Flash models (gemini-3.5-flash -> gemini-3.5-flash-lite -> gemini-3.7-flash).
  * Always reports the exact modelId that actually executed. Never uses paid models.
  */
 export async function generateContentWithFreeFallback(
@@ -137,37 +155,87 @@ export async function generateContentWithFreeFallback(
   const configuredFallback =
     options.fallbackModel !== undefined ? options.fallbackModel : cfg.fallbackModelId;
 
-  const candidates: string[] = [primary];
-  if (configuredFallback && !candidates.includes(configuredFallback) && FREE_FLASH_ALLOWLIST.has(configuredFallback)) {
-    candidates.push(configuredFallback);
+  const allCandidates: string[] = [primary];
+  if (configuredFallback && !allCandidates.includes(configuredFallback) && FREE_FLASH_ALLOWLIST.has(configuredFallback)) {
+    allCandidates.push(configuredFallback);
   }
   for (const m of SECONDARY_FREE_FLASH_CHAIN) {
-    if (!candidates.includes(m) && FREE_FLASH_ALLOWLIST.has(m)) {
-      candidates.push(m);
+    if (!allCandidates.includes(m) && FREE_FLASH_ALLOWLIST.has(m)) {
+      allCandidates.push(m);
     }
   }
+
+  const now = Date.now();
+  const activeCandidates = allCandidates.filter(
+    (m) => (modelCooldownUntil.get(m) ?? 0) <= now
+  );
+  const candidates = activeCandidates.length > 0 ? activeCandidates : allCandidates;
 
   let lastErr: unknown;
   for (let i = 0; i < candidates.length; i++) {
     const model = candidates[i];
     const isLast = i === candidates.length - 1;
     const stepTimeout = isLast
-      ? Math.max(10_000, Math.min(22_000, options.timeoutMs))
-      : Math.min(14_000, Math.max(7_000, Math.floor(options.timeoutMs * 0.35)));
+      ? Math.max(10_000, Math.min(20_000, options.timeoutMs))
+      : Math.min(10_000, Math.max(6_500, Math.floor(options.timeoutMs * 0.25)));
 
     try {
+      const nextConfig =
+        model.includes("lite") && paramsWithoutModel.config && "thinkingConfig" in paramsWithoutModel.config
+          ? (() => {
+              const copy = { ...paramsWithoutModel.config };
+              delete (copy as Record<string, unknown>).thinkingConfig;
+              return copy;
+            })()
+          : paramsWithoutModel.config;
+
       const response = await withTimeout(
         ai.models.generateContent({
           ...paramsWithoutModel,
+          config: nextConfig,
           model,
         }),
         stepTimeout,
         `${options.label} (${model})`
       );
-      return { response, modelUsed: model, fallbackTriggered: i > 0 };
+      return { response, modelUsed: model, fallbackTriggered: model !== primary };
     } catch (err) {
       lastErr = err;
-      if (isLast || !isTransientHighDemandError(err)) {
+      if (isQuotaExhaustedError(err)) {
+        modelCooldownUntil.set(model, Date.now() + 10 * 60 * 1000);
+      }
+      const errMsg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+      // If a model rejects thinkingConfig with INVALID_ARGUMENT, retry once without thinkingConfig
+      if (
+        errMsg.includes("invalid_argument") &&
+        paramsWithoutModel.config &&
+        "thinkingConfig" in paramsWithoutModel.config
+      ) {
+        try {
+          const strippedConfig = { ...paramsWithoutModel.config };
+          delete (strippedConfig as Record<string, unknown>).thinkingConfig;
+          const retryRes = await withTimeout(
+            ai.models.generateContent({
+              ...paramsWithoutModel,
+              config: strippedConfig,
+              model,
+            }),
+            stepTimeout,
+            `${options.label} (${model})`
+          );
+          return { response: retryRes, modelUsed: model, fallbackTriggered: model !== primary };
+        } catch (retryErr) {
+          lastErr = retryErr;
+          if (isQuotaExhaustedError(retryErr)) {
+            modelCooldownUntil.set(model, Date.now() + 10 * 60 * 1000);
+          }
+          if (isLast || !isFallbackEligibleError(retryErr)) {
+            throw retryErr;
+          }
+          continue;
+        }
+      }
+      if (isLast || !isFallbackEligibleError(err)) {
         throw err;
       }
     }

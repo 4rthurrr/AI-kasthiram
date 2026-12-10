@@ -395,6 +395,7 @@ export default function PublicFloodRequestPage() {
         nextCounts.SOAP = Math.max(1, Math.min(15, item.requestedQuantity));
       } else if (
         lower.includes("diaper") ||
+        lower.includes("pamper") ||
         lower.includes("nappy") ||
         lower.includes("ඩයපර්") ||
         lower.includes("டயப்பர்")
@@ -1060,6 +1061,24 @@ export default function PublicFloodRequestPage() {
                       </div>
                     ))}
                   </div>
+
+                  {(aiResult.extraction.ambiguities.length > 0 ||
+                    aiResult.extraction.clarificationQuestions.length > 0) && (
+                    <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1 text-[11px] text-amber-950">
+                      <div className="font-bold text-amber-900">
+                        Please Double-Check Below:
+                      </div>
+                      {aiResult.extraction.clarificationQuestions
+                        .slice(0, 3)
+                        .map((q, idx) => (
+                          <div key={`q-${idx}`}>• {q}</div>
+                        ))}
+                      {aiResult.extraction.clarificationQuestions.length === 0 &&
+                        aiResult.extraction.ambiguities
+                          .slice(0, 2)
+                          .map((a, idx) => <div key={`a-${idx}`}>• {a}</div>)}
+                    </div>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>
