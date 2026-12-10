@@ -17,7 +17,7 @@ During floods and landslides, community relief stations receive mixed physical d
 
 - **Google Gemini (`@google/genai`) understands and reasons** — extracts items from donation photographs, parses multilingual household needs and operational constraints, invokes real read-only planning tools via function calling, and drafts verified trilingual donor appeals.
 - **The Deterministic Allocation Engine calculates and validates** — pure TypeScript discrete-unit strategies (`FCFS`, `BALANCED_PROPORTIONAL`, `COMPLETE_KIT_FOCUS`, `COORDINATOR_PRIORITY`) independently audited against 10 hard operational invariants.
-- **Supabase PostgreSQL persists and protects** — 17 normalized tables, Row Level Security (RLS) on all tables, `SELECT ... FOR UPDATE` row locking, optimistic `inventory_version` concurrency checks, idempotency keys, and an append-only `inventory_movements` ledger.
+- **Supabase PostgreSQL persists and protects** — 18 normalized tables, Row Level Security (RLS) on all tables, `SELECT ... FOR UPDATE` row locking, optimistic `inventory_version` concurrency checks, idempotency keys, and an append-only `inventory_movements` ledger.
 - **Volunteers approve and execute** — mandatory human verification gates before stock entry, constraint enforcement, kit reservation, packing, distribution, and external appeal sharing.
 
 ![ReliefKit AI Architecture](./public/architecture-diagram.svg)
@@ -26,16 +26,16 @@ During floods and landslides, community relief stations receive mixed physical d
 
 ## Dual Operational Modes & Public Victim Access (Zero-Cost Safe)
 
-1. **Public Flood-Victim Mobile Portal (`/request` — Zero Login):**
-   - Outside-accessible, thumb-friendly **English · සිංහල · தமிழ்** self-request form with instant anonymous relief ticket codes (zero PII).
-   - Submits safely to an isolated `PENDING` volunteer review queue (`public_request_submissions`, capped at 200/day) and never touches live stock until a volunteer verifies it on `/households`.
+1. **AI-First Public Flood-Victim Mobile Portal (`/request` — Zero Login):**
+   - Outside-accessible, thumb-friendly **English · සිංහල · தமிழ்** voice-note (`MediaRecorder`) and natural-text AI assistant powered by Gemini (`POST /api/public-ai-extract`, guarded by an atomic 30/day DB quota RPC `reserve_public_ai_quota` with an honest `OFFLINE_PARSER` fallback).
+   - Auto-fills discrete supply quantities and flooded-kitchen constraints with instant anonymous relief ticket codes (zero PII), submitting safely to an isolated `PENDING` volunteer review queue (`public_request_submissions`, capped at 200/day) before touching live stock.
 2. **Public Demonstration Mode (Default for Judges & Visitors):**
    - Runs in an isolated browser sandbox (`localStorage`) with **0 Gemini API quota consumed** and **0 writes** to the live Supabase database.
-   - Real deterministic allocation math, interactive React Flow visualization, Strategy Lab sensitivity sliders, packing workflows, and shortage calculators all work live.
+   - Real deterministic allocation math, 2-zone AI Allocation Studio with interactive React Flow visualization, 1-click sample donation table photo, Strategy Lab sensitivity sliders, scannable QR packing labels, and shortage calculators all work live.
    - Recorded extraction samples are explicitly labeled `RECORDED_DEMO`.
 3. **Live Operational Mode (Authenticated Team Access — Google OAuth 2.0 PKCE & Email/Password):**
    - Authenticated Supabase SSR sessions (`coordinator` & `volunteer` roles, protected by server-side `team_oauth_allowlist`).
-   - Real Supabase PostgreSQL persistence, transactional reservations, live Gemini (`gemini-3.8-flash` primary + `gemini-3.5-flash` free-tier fallback) multimodal vision/multilingual extraction, real 7-tool function calling, and atomic DB-backed daily AI quota reservation (`reserve_ai_quota`).
+   - Real Supabase PostgreSQL persistence, transactional reservations, live Gemini (`gemini-3.8-flash` primary + `gemini-3.5-flash` free-tier fallback) multimodal vision/multilingual extraction, real-time SSE streaming 7-tool function calling, and atomic DB-backed daily AI quota reservation (`reserve_ai_quota`).
 
 ---
 
@@ -75,6 +75,9 @@ cp .env.example .env.local
 # 3. Apply database migrations & synthetic seed data to your Supabase project
 # Run supabase/migrations/202612090001_initial_schema.sql
 # Run supabase/migrations/202612090002_rls_and_transactions.sql
+# Run supabase/migrations/202612090003_oauth_team_allowlist.sql
+# Run supabase/migrations/202612100001_public_request_intake.sql
+# Run supabase/migrations/202612100002_public_ai_quota.sql
 # Run supabase/seed.sql
 
 # 4. Run automated verification suites

@@ -899,27 +899,27 @@ export default function PublicFloodRequestPage() {
 
               {/* Compact Household Size & Situation Row */}
               <div className="space-y-3">
-                <div className="flex items-center justify-between bg-slate-50 rounded-xl p-2.5 border border-slate-200">
-                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5 pl-1">
-                    <Users className="w-4 h-4 text-teal-600" />
+                <div className="flex items-center justify-between gap-2 bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+                  <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5 pl-1 shrink-0">
+                    <Users className="w-4 h-4 text-teal-600 shrink-0" />
                     Family Size
                   </span>
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => setHouseholdSize((s) => Math.max(1, s - 1))}
-                      className="w-9 h-9 rounded-lg bg-white border border-slate-300 flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 rounded-lg bg-white border border-slate-300 flex items-center justify-center cursor-pointer shrink-0"
                       aria-label="Decrease family size"
                     >
                       <Minus className="w-4 h-4" />
                     </button>
-                    <span className="font-mono-data font-extrabold text-lg w-16 text-center text-slate-900">
+                    <span className="font-mono-data font-extrabold text-sm sm:text-base min-w-[78px] px-1 whitespace-nowrap text-center text-slate-900">
                       {householdSize} {t.peopleUnit}
                     </span>
                     <button
                       type="button"
                       onClick={() => setHouseholdSize((s) => Math.min(20, s + 1))}
-                      className="w-9 h-9 rounded-lg bg-teal-600 text-white flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 rounded-lg bg-teal-600 text-white flex items-center justify-center cursor-pointer shrink-0"
                       aria-label="Increase family size"
                     >
                       <Plus className="w-4 h-4" />

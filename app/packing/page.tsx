@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -8,24 +8,44 @@ import {
   GitFork,
   PackageCheck,
   Printer,
+  QrCode,
   Truck,
+  X,
   XCircle,
 } from "lucide-react";
 import { useReliefKit } from "@/components/providers/ReliefKitProvider";
 import type { ReliefKit } from "@/lib/schemas/domain";
 import { Badge, Button, Card } from "@/components/ui/primitives";
+import { KitQrCode } from "@/components/packing/KitQrCode";
 import { formatBaseQuantity } from "@/lib/utils";
 
 export default function PackingStationPage() {
   const { mode, user, kits, transitionKit, snapshot } = useReliefKit();
   const [busyKitId, setBusyKitId] = useState<string | null>(null);
   const [printKit, setPrintKit] = useState<ReliefKit | null>(null);
+  const [showLabelModal, setShowLabelModal] = useState(false);
+  const [scannedKitCode, setScannedKitCode] = useState<string | null>(null);
+  const [originUrl, setOriginUrl] = useState<string>("https://reliefkit-ai.vercel.app");
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
 
   const isCoordinator = mode === "DEMO" || user?.role === "coordinator";
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setOriginUrl(window.location.origin);
+    const params = new URLSearchParams(window.location.search);
+    const scanned = params.get("kit");
+    if (scanned) {
+      setScannedKitCode(scanned.trim().toUpperCase());
+    }
+  }, []);
+
+  function getKitQrUrl(householdCode: string): string {
+    return `${originUrl}/packing?kit=${encodeURIComponent(householdCode)}`;
+  }
 
   async function runAction(
     kitId: string,
@@ -42,9 +62,13 @@ export default function PackingStationPage() {
     }
   }
 
-  function handlePrintLabel(kit: ReliefKit) {
+  function handleOpenLabelModal(kit: ReliefKit) {
     setPrintKit(kit);
-    setTimeout(() => window.print(), 120);
+    setShowLabelModal(true);
+  }
+
+  function handleTriggerPrint() {
+    setTimeout(() => window.print(), 80);
   }
 
   return (
@@ -72,6 +96,23 @@ export default function PackingStationPage() {
           </Button>
         </Link>
       </div>
+
+      {scannedKitCode && (
+        <div className="p-3.5 rounded-xl border bg-teal-50 border-teal-200 text-teal-900 text-xs flex items-center justify-between gap-2 no-print">
+          <span className="flex items-center gap-2 font-semibold">
+            <QrCode className="w-4 h-4 text-teal-700 shrink-0" />
+            QR Label Scanned: Highlighting Household{" "}
+            <strong className="font-mono-data">{scannedKitCode}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => setScannedKitCode(null)}
+            className="text-teal-700 hover:text-teal-950 font-semibold cursor-pointer"
+          >
+            Clear
+          </button>
+        </div>
+      )}
 
       {feedback && (
         <div
@@ -115,10 +156,18 @@ export default function PackingStationPage() {
                     ? "red"
                     : "amber";
 
+            const isScannedMatch =
+              scannedKitCode !== null &&
+              kit.householdCode.toUpperCase() === scannedKitCode;
+
             return (
               <Card
                 key={kit.id}
-                className="p-5 flex flex-col justify-between space-y-4"
+                className={`p-5 flex flex-col justify-between space-y-4 transition-all ${
+                  isScannedMatch
+                    ? "ring-2 ring-teal-500 border-teal-400 shadow-md"
+                    : ""
+                }`}
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
@@ -134,11 +183,13 @@ export default function PackingStationPage() {
                       </div>
                     </div>
                     <button
-                      onClick={() => handlePrintLabel(kit)}
-                      className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer"
-                      title="Print Household Packing Label"
+                      type="button"
+                      onClick={() => handleOpenLabelModal(kit)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-teal-50 hover:border-teal-300 text-slate-700 text-xs font-semibold cursor-pointer transition-colors"
+                      title="View & Print Scannable QR Kit Label"
                     >
-                      <Printer className="w-4 h-4" />
+                      <QrCode className="w-4 h-4 text-teal-700" />
+                      <span>QR Label</span>
                     </button>
                   </div>
 
@@ -266,6 +317,96 @@ export default function PackingStationPage() {
         </div>
       )}
 
+      {/* Interactive Scannable QR & Printable Label Modal */}
+      {showLabelModal && printKit && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 no-print"
+          onClick={() => setShowLabelModal(false)}
+        >
+          <div
+            className="bg-white rounded-2xl border-2 border-slate-900 max-w-lg w-full p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b-2 border-slate-900 pb-4">
+              <div className="space-y-1">
+                <div className="text-[11px] uppercase font-bold tracking-wider text-teal-700">
+                  ReliefKit AI · Scannable Packing Label
+                </div>
+                <div className="text-2xl font-extrabold font-mono-data text-slate-900">
+                  {printKit.householdCode}
+                </div>
+                <div className="text-xs font-mono-data text-slate-600">
+                  {snapshot.centreName} · {printKit.status}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  Scan QR at handover to open this kit checklist instantly.
+                </div>
+              </div>
+              <div className="flex flex-col items-center gap-1">
+                <KitQrCode
+                  value={getKitQrUrl(printKit.householdCode)}
+                  size={108}
+                  label={`QR code for ${printKit.householdCode}`}
+                />
+                <span className="text-[10px] font-mono-data text-slate-500">
+                  Scan to verify
+                </span>
+              </div>
+            </div>
+
+            <table className="w-full text-xs sm:text-sm">
+              <thead>
+                <tr className="border-b border-slate-300 text-slate-500">
+                  <th className="text-left py-1.5">Item</th>
+                  <th className="text-right py-1.5">Quantity</th>
+                  <th className="text-right py-1.5">Check</th>
+                </tr>
+              </thead>
+              <tbody>
+                {printKit.items.map((it) => (
+                  <tr key={it.id} className="border-b border-slate-100">
+                    <td className="py-1.5 font-medium text-slate-800">
+                      {it.productName}
+                    </td>
+                    <td className="py-1.5 text-right font-mono-data font-bold text-slate-900">
+                      {formatBaseQuantity(
+                        it.quantity,
+                        it.packageQuantity,
+                        it.baseUnit,
+                        it.distributionUnit
+                      )}
+                    </td>
+                    <td className="py-1.5 text-right font-mono-data text-slate-500">
+                      {it.packedChecked ? "[✓]" : "[ ]"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <div className="text-[11px] text-slate-500 bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+              Anonymous household code only (zero PII). Verify sealed packages
+              and expiry dates prior to handover.
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowLabelModal(false)}
+              >
+                <X className="w-4 h-4" />
+                Close
+              </Button>
+              <Button variant="navy" size="sm" onClick={handleTriggerPrint}>
+                <Printer className="w-4 h-4 text-teal-300" />
+                Print Bag Label
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Printable Label Sheet (Visible Only During Print) */}
       {printKit && (
         <div className="hidden print-only p-8 border-2 border-slate-900 rounded-xl max-w-lg mx-auto space-y-4">
@@ -277,11 +418,15 @@ export default function PackingStationPage() {
               <div className="text-2xl font-extrabold font-mono-data">
                 HOUSEHOLD: {printKit.householdCode}
               </div>
+              <div className="text-xs font-mono-data mt-1">
+                {snapshot.centreName} · Status: {printKit.status}
+              </div>
             </div>
-            <div className="text-right text-xs font-mono-data">
-              <div>{snapshot.centreName}</div>
-              <div>Status: {printKit.status}</div>
-            </div>
+            <KitQrCode
+              value={getKitQrUrl(printKit.householdCode)}
+              size={96}
+              label={`Print QR code for ${printKit.householdCode}`}
+            />
           </div>
           <table className="w-full text-sm">
             <thead>

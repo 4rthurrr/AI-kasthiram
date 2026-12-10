@@ -70,6 +70,37 @@ async function compressImageToJpegBase64(file: File): Promise<{
   });
 }
 
+async function rasterizeImageUrlToJpegBase64(url: string): Promise<{
+  base64: string;
+  dataUrl: string;
+  mimeType: string;
+}> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      const width = img.naturalWidth || 1000;
+      const height = img.naturalHeight || 700;
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        reject(new Error("Canvas unavailable"));
+        return;
+      }
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+      const base64 = dataUrl.split(",")[1] ?? "";
+      resolve({ base64, dataUrl, mimeType: "image/jpeg" });
+    };
+    img.onerror = () => reject(new Error("Could not load sample image"));
+    img.src = url;
+  });
+}
+
 export default function DonationsIntakePage() {
   const { mode, snapshot, confirmDonationBatch, setMode } = useReliefKit();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -165,6 +196,35 @@ export default function DonationsIntakePage() {
       setFeedback({
         type: "error",
         text: "Failed to read image file. Supported formats: JPEG, PNG, WebP.",
+      });
+    }
+  }
+
+  async function handleLoadSamplePhoto() {
+    setFeedback(null);
+    setRows([]);
+    setAiMeta(null);
+    try {
+      const rasterized = await rasterizeImageUrlToJpegBase64(
+        "/sample-donation-table.svg"
+      );
+      setPreviewUrl(rasterized.dataUrl);
+      setImageBase64(rasterized.base64);
+      setImageMime(rasterized.mimeType);
+      setVolunteerNote(
+        "Sample Kelaniya table drop-off: 8 sealed 500 ml water bottles + 4 cream cracker packets"
+      );
+      setFeedback({
+        type: "info",
+        text:
+          mode === "LIVE"
+            ? "Loaded sample flood donation photo as compressed JPEG. Click 'Extract Items with Live Gemini Vision' below to test real multimodal vision!"
+            : "Loaded sample flood donation photo. Click below to run the recorded vision extraction fixture.",
+      });
+    } catch {
+      setFeedback({
+        type: "error",
+        text: "Could not rasterize the sample table image in this browser.",
       });
     }
   }
@@ -390,6 +450,20 @@ export default function DonationsIntakePage() {
                 </p>
               </div>
             )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => void handleLoadSamplePhoto()}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 transition-colors cursor-pointer"
+            >
+              <FileImage className="w-3.5 h-3.5" />
+              1-Click: Load Sample Flood Table Photo
+            </button>
+            <span className="text-[11px] text-slate-500">
+              No photo handy? Try the sample table.
+            </span>
           </div>
 
           <div>

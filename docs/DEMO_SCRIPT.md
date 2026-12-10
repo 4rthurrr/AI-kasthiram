@@ -13,17 +13,17 @@
   > "During Sri Lankan floods, relief stations don't receive neat barcoded pallets — volunteers face mixed physical donations alongside Sinhala and Tamil household requests. One family has an infant needing Size M diapers; another has a flooded kitchen and can't cook raw rice; and clean drinking water is almost always scarce. Meet **ReliefKit AI**: every donation, where it matters."
 
 ## 0:20–0:45 — Physical AI Perception (25s)
-- **Visual:** Open **AI Donation Intake Studio** (`/donations`). Drop a real mixed-supply photograph. Click **Extract Items with Live Gemini Vision**.
+- **Visual:** Open **AI Donation Intake Studio** (`/donations`). Click **1-Click: Load Sample Flood Table Photo** (or drop a real mixed-supply photograph) and click **Extract Items with Live Gemini Vision**.
 - **Narration:**
   > "Volunteers photograph the donation table. Gemini multimodal vision extracts normalized products, visible counts, bounding boxes, and explicit uncertainty warnings — never inventing hidden stock or unreadable expiry dates. A volunteer verifies or rejects damaged items before committing an idempotent batch to Supabase PostgreSQL."
 
-## 0:45–1:05 — Multilingual Household Intelligence (20s)
-- **Visual:** Open **Household Needs Intelligence** (`/households`). Play/upload a Sinhala or Tamil request reporting a flooded kitchen (no cooking facilities) or Size M diaper need. Show structured extraction + explicit constraint approval toggle.
+## 0:45–1:05 — AI-First Mobile Voice & Multilingual Family Intake (20s)
+- **Visual:** Open the zero-login mobile family portal (`/request`). Tap **Tap to Speak Voice Note** (or tap the **Sinhala flooded-kitchen example chip**). Show the **AI Understood & Auto-Filled Your Kit** card appear live from Gemini, automatically setting family size to `5`, switching **Cannot cook right now** ON (locking raw rice to `0`), and filling water, biscuits, and soap with zero PII. Show the anonymous ticket appear in `/households` for volunteer approval.
 - **Narration:**
-  > "Next, affected households speak or message in Sinhala, Tamil, or English. Gemini extracts structured discrete-unit requirements and operational constraints — like excluding uncooked rice for families without cooking access — using strictly anonymous household codes with zero PII. Humans explicitly approve every constraint; Gemini never assigns priority autonomously."
+  > "Next, affected families don't struggle with complex forms. On any mobile phone, they simply speak a Sinhala, Tamil, or English voice note or type naturally. Gemini auto-fills their relief kit, detects a flooded kitchen to automatically skip uncooked rice, and keeps every request strictly anonymous with zero PII until a volunteer approves it."
 
-## 1:05–1:40 — Agentic Intelligence & Real Function Calling (35s)
-- **Visual:** Open **Agentic Allocation Command Center** (`/allocation`). Click **Run Live Gemini Agent**. Highlight the live **Real Tool Execution Timeline** on the right (`get_confirmed_inventory`, `compare_allocation_strategies`, `validate_allocation`, `get_unfulfilled_requirements`) and the animated **React Flow** supply-to-household graph on the left.
+## 1:05–1:40 — Real-Time Streaming Agentic Allocation (35s)
+- **Visual:** Open **Agentic Allocation Command Center** (`/allocation`). Click **Run Live Gemini Agent**. Highlight the live streaming **Agent Activity Feed** on the right displaying concrete per-tool findings (`get_confirmed_inventory`, `compare_allocation_strategies`, `validate_allocation`, `get_unfulfilled_requirements`) and the animated **React Flow** supply-to-household graph on the left.
 - **Narration:**
   > "Here is our core innovation: the Agentic Allocation Command Center. Instead of letting an LLM hallucinate allocation tables, Gemini invokes 7 real, read-only planning tools over an immutable Supabase snapshot. You can watch every actual tool call execute in real time. The animated network connects verified supplies on the left to personalized household kits on the right — automatically blocking uncooked rice for Household B and Size-mismatched diapers for Household A."
 
@@ -37,8 +37,8 @@
 - **Narration:**
   > "When 8 more 500 ml water bottles arrive, Supabase increments the inventory version, the 4-litre shortage vanishes, and every household reaches 100% water fulfilment. Any remaining gaps automatically power verified trilingual donor appeals in English, Sinhala, and Tamil — ready to review and copy, never auto-published."
 
-## 2:30–2:45 — Transactional Packing & Reservation (15s)
-- **Visual:** Click **Approve & Reserve Kits**, navigate to **Smart Packing Station** (`/packing`), check off items, show **Printable Kit Label**, click **Mark Packed → Confirm Distributed**.
+## 2:30–2:45 — Transactional Packing & Scannable QR Labels (15s)
+- **Visual:** Click **Approve & Reserve Kits**, navigate to **Smart Packing Station** (`/packing`), check off items, open the **QR / Printable Kit Label** modal showing the scannable QR code for the anonymous household bag, and click **Mark Packed → Confirm Distributed**.
 - **Narration:**
   > "When the coordinator approves a plan, a PostgreSQL transaction with `FOR UPDATE` row locking reserves stock atomically so two volunteers can never double-book the same bottles, generating printable checklists and tracking packed-to-distributed handovers."
 

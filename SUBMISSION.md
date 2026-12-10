@@ -38,17 +38,17 @@ ReliefKit AI advances Disaster Resilience and Resource Efficiency by reducing su
 
 ### What you built (50–2,000 chars)
 <!-- FIELD:solution|min:50|max:2000 -->
-ReliefKit AI is a full-stack agentic humanitarian logistics platform built around an 8-screen packing-station workflow with strict separation of responsibilities: Gemini understands and reasons, a pure TypeScript engine calculates and validates discrete integer allocations, Supabase PostgreSQL persists and protects stock transactionally, and volunteers approve every critical decision.
+ReliefKit AI is a full-stack agentic humanitarian logistics platform built around a mobile-first flood-victim intake portal plus an 8-screen relief-station workflow with strict separation of responsibilities: Gemini understands and reasons, a pure TypeScript engine calculates and validates discrete integer allocations, Supabase PostgreSQL persists and protects stock transactionally, and volunteers approve every critical decision.
 
 Core implemented modules:
-1. Mission Control Dashboard: Live inventory ledger balances, active households, kits, shortages, and DB/AI health.
-2. AI Donation Intake Studio: Smartphone/desktop photo upload with client-side JPEG compression, Gemini structured vision extraction with uncertainty flags, and mandatory volunteer verification before idempotent stock commit.
-3. Household Needs Intelligence: Sinhala, Tamil, English, code-mixed text, audio, and handwritten note extraction into anonymous household codes (zero PII) with explicit operational constraint approval toggles.
-4. Agentic Allocation Command Center: Interactive React Flow supply-to-household graph driven by real Gemini function calling across 7 read-only planning tools, real tool execution timeline, independent invariant audit, and one-click coordinator approval.
-5. AI Strategy Lab: Side-by-side comparison of 4 strategies (FCFS, Balanced Proportional, Complete Kit Focus, Coordinator Priority) plus zero-quota local what-if sensitivity sliders.
-6. Smart Packing Station: Personalized checklists, printable labels, and transactional APPROVED -> PACKED -> DISTRIBUTED / CANCELLED state transitions.
-7. Shortage Intelligence: Unit-separated unmet deficit tracking and verified English/Sinhala/Tamil donor appeal drafts.
-8. Impact & Transparency: Measured 120-scenario benchmark visualizations, architecture, and Responsible AI disclosures.
+1. AI-First Family Request Portal (/request): Zero-login, mobile-first Sinhala/Tamil/English voice-note and natural-text assistant where Gemini auto-fills discrete supply needs and no-cooking constraints with zero PII, backed by an honest offline parser fallback.
+2. Mission Control Dashboard: Live inventory ledger balances, active households, kits, shortages, and DB/AI health.
+3. AI Donation Intake Studio: Smartphone/desktop photo upload (plus 1-click sample table photo) with JPEG compression, Gemini structured vision extraction with bounding boxes & uncertainty flags, and mandatory volunteer verification before idempotent stock commit.
+4. Household Needs Intelligence: Multilingual text, audio, and handwritten note extraction plus pending public intake review into anonymous codes with explicit constraint approval.
+5. Agentic Allocation Command Center: 2-zone AI Studio with interactive React Flow supply-to-household graph driven by real-time SSE streaming Gemini function calling across 7 read-only planning tools, concrete tool findings, independent invariant audit, and one-click coordinator approval.
+6. AI Strategy Lab: Side-by-side comparison of 4 strategies plus zero-quota local what-if sliders.
+7. Smart Packing Station: Interactive checklists, scannable QR kit labels, and transactional APPROVED -> PACKED -> DISTRIBUTED / CANCELLED transitions.
+8. Shortage Intelligence & Impact Transparency: Verified trilingual donor appeals, 120-scenario benchmark charts, architecture, and Responsible AI disclosures.
 
 ### Google AI products used
 <!-- FIELD:google_ai_products|min:5|max:400 -->
@@ -56,15 +56,15 @@ Google Gemini API (@google/genai SDK, free-tier Flash models configurable via GE
 
 ### How you use Google AI (50–1,500 chars)
 <!-- FIELD:how_google_ai|min:50|max:1500 -->
-Google Gemini (@google/genai) powers four distinct server-side intelligence modules beyond basic text generation:
-1. Multimodal Donation Perception: Analyzes physical donation photographs using strict JSON responseSchema + Zod validation to detect items, conservative visible counts, optional bounding boxes, and missing expiry/uncertainty warnings.
-2. Multilingual Household Understanding: Processes Sinhala, Tamil, English, code-mixed text, audio uploads/recordings, and handwritten notes into structured discrete-unit demand lines, explicit constraints (e.g., no cooking facilities, Size M diapers), and volunteer clarification questions.
-3. Agentic Allocation Brain (Genuine Function Calling): Runs a bounded, allowlisted tool-calling loop (max 6 rounds, loop guard, Zod argument validation) invoking 7 real read-only planning tools (get_confirmed_inventory, get_confirmed_household_requirements, get_approved_constraints, simulate_allocation, compare_allocation_strategies, validate_allocation, get_unfulfilled_requirements) over an immutable Supabase snapshot to recommend a verified simulation ID with real tool-call timelines.
+Google Gemini (@google/genai, free-tier gemini-3.8-flash primary with gemini-3.5-flash fallback) powers four server-side intelligence modules beyond basic chat:
+1. Multimodal Donation Perception: Analyzes physical donation photos via strict JSON responseSchema + Zod validation to detect items, conservative visible counts, bounding boxes, and missing expiry/uncertainty warnings.
+2. Multilingual Voice & Text Household Understanding: Powers both the public mobile /request voice-note/text assistant (protected by an atomic 30/day DB quota guard) and coordinator /households intake across Sinhala, Tamil, English, audio, and handwritten notes—auto-filling discrete quantities and explicit constraints (e.g., flooded kitchen = no raw rice) with zero PII.
+3. Streaming Agentic Allocation Brain (Genuine Function Calling): Streams real-time SSE progress across a bounded, allowlisted tool loop invoking 7 real read-only planning tools over an immutable Supabase snapshot, displaying concrete per-tool findings before recommending a validated simulation ID.
 4. Adaptive Shortage Intelligence: Drafts verified English, Sinhala, and Tamil donor appeals strictly grounded in live ledger deficits.
 
 ### Architecture (30–1,500 chars)
 <!-- FIELD:architecture|min:30|max:1500 -->
-Next.js 15 App Router + TypeScript + Tailwind CSS + React Flow + Recharts deployed on Vercel Hobby ($0). Server Route Handlers enforce Supabase SSR authentication, role-based centre_members checks, atomic DB-backed daily AI quota reservation (reserve_ai_quota), and Zod payload validation before calling @google/genai. Allocation math runs in a pure, zero-dependency TypeScript engine (0.136 ms mean latency) audited by an independent invariant validator. Supabase PostgreSQL (Free plan, ap-south-1) stores 17 normalized tables protected by Row Level Security on every table, an append-only inventory_movements ledger, optimistic inventory_version locking, and atomic PL/pgSQL RPCs (confirm_donation_batch, approve_and_reserve_allocation with SELECT ... FOR UPDATE, mark_kit_packed, mark_kit_distributed, cancel_undistributed_kit). An isolated Public Demo Mode runs locally in browser storage with 0 Gemini quota and 0 database writes.
+Next.js 15 App Router + TypeScript + Tailwind CSS + React Flow + Recharts deployed on Vercel Hobby ($0). Server Route Handlers enforce Supabase SSR auth (Google OAuth 2.0 PKCE with team allowlist + email/password), role-based centre_members checks, atomic DB-backed daily AI quota guards (reserve_ai_quota and reserve_public_ai_quota), and Zod validation before calling @google/genai, with real-time Server-Sent Events (SSE) streaming for the allocation agent. Allocation math runs in a pure, zero-dependency TypeScript engine (0.136 ms mean latency) audited by an independent invariant validator. Supabase PostgreSQL (Free plan, ap-south-1) stores 18 normalized tables protected by Row Level Security, an append-only inventory_movements ledger, optimistic inventory_version locking, and atomic PL/pgSQL RPCs (confirm_donation_batch, approve_and_reserve_allocation with SELECT ... FOR UPDATE, mark_kit_packed, mark_kit_distributed, cancel_undistributed_kit, submit_public_household_request). An isolated Public Demo Mode runs locally with 0 Gemini quota and 0 database writes.
 
 ### Other tools
 <!-- FIELD:other_tools|min:5|max:500 -->
@@ -88,7 +88,7 @@ We do not claim humanitarian inventory tracking or donation matching is globally
 
 ### What works today (20–1,000 chars)
 <!-- FIELD:what_works|min:20|max:1000 -->
-Live and verified today at https://reliefkit-ai.vercel.app: Public zero-login mobile-first flood-victim request portal (/request) in English, Sinhala, and Tamil feeding an isolated pending volunteer review inbox; 8-screen Relief Station Command Center on Vercel Hobby (0 console errors) with Google OAuth 2.0 (PKCE + team allowlist); 18-table Supabase PostgreSQL database with RLS and atomic FOR UPDATE reservation RPCs (11/11 live DB concurrency, rollback, idempotency, and cross-centre RLS tests passing); pure TypeScript 4-strategy allocation engine (15/15 unit tests + 120-scenario seeded benchmark with 100% conservation); live Google Gemini (gemini-3.8-flash primary + gemini-3.5-flash free-tier fallback) verified across Vision, Sinhala extraction, 10-call genuine function calling, and trilingual appeals; and zero-quota Public Demo Mode with animated React Flow graph and Strategy Lab sliders.
+Live and verified at https://reliefkit-ai.vercel.app: AI-first mobile /request portal with Sinhala/Tamil/English voice-note & text Gemini extraction (auto-filling supplies & flooded-kitchen constraints + offline fallback); 8-screen Command Center on Vercel Hobby (0 console errors) with Google OAuth 2.0 (PKCE + allowlist); 18-table Supabase PostgreSQL DB with RLS & atomic FOR UPDATE RPCs (11/11 live concurrency, rollback, idempotency, and RLS tests passing); pure TypeScript 4-strategy engine (15/15 unit tests + 120-scenario benchmark, 100% conservation); live Gemini (gemini-3.8-flash + gemini-3.5-flash fallback) verified across Vision (with 1-click sample table photo), multilingual voice/text, real-time SSE 7-tool function calling, and trilingual appeals; scannable QR packing labels; and zero-quota Public Demo Mode.
 
 ---
 
