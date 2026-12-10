@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" width="1000" height="700" font-family="system-ui, sans-serif">
+  <defs>
+    <linearGradient id="tableBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E2E8F0"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <linearGradient id="bottleGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#BAE6FD"/>
+      <stop offset="50%" stop-color="#E0F2FE"/>
+      <stop offset="100%" stop-color="#7DD3FC"/>
+    </linearGradient>
+    <linearGradient id="biscuitGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Relief Station Packing Table Surface -->
+  <rect width="1000" height="700" fill="url(#tableBg)"/>
+  <rect x="0" y="545" width="1000" height="155" fill="#94A3B8" opacity="0.32"/>
+  <text x="36" y="48" fill="#475569" font-size="18" font-weight="700">KELANIYA RELIEF STATION — SAMPLE PHYSICAL DONATION TABLE (SYNTHETIC DEMO)</text>
+
+  <!-- LEFT GROUP (xmin:90..480, ymin:180..760 in 0-1000 normalized => x:90..480, y:126..532) -->
+  <!-- 8 Sealed 500 ml Drinking Water Bottles (2 rows of 4) -->
+  <g transform="translate(105, 138)">
+    <!-- Back row of 4 bottles -->
+    <g opacity="0.88">
+      <rect x="12" y="18" width="66" height="155" rx="14" fill="url(#bottleGrad)" stroke="#0284C7" stroke-width="2.5"/>
+      <rect x="30" y="0" width="30" height="18" rx="4" fill="#0369A1"/>
+      <rect x="14" y="68" width="62" height="44" fill="#0EA5E9"/>
+      <text x="45" y="95" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800">500ml</text>
+
+      <rect x="102" y="18" width="66" height="155" rx="14" fill="url(#bottleGrad)" stroke="#0284C7" stroke-width="2.5"/>
+      <rect x="120" y="0" width="30" height="18" rx="4" fill="#0369A1"/>
+      <rect x="104" y="68" width="62" height="44" fill="#0EA5E9"/>
+      <text x="135" y="95" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800">500ml</text>
+
+      <rect x="192" y="18" width="66" height="155" rx="14" fill="url(#bottleGrad)" stroke="#0284C7" stroke-width="2.5"/>
+      <rect x="210" y="0" width="30" height="18" rx="4" fill="#0369A1"/>
+      <rect x="194" y="68" width="62" height="44" fill="#0EA5E9"/>
+      <text x="225" y="95" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800">500ml</text>
+
+      <rect x="282" y="18" width="66" height="155" rx="14" fill="url(#bottleGrad)" stroke="#0284C7" stroke-width="2.5"/>
+      <rect x="300" y="0" width="30" height="18" rx="4" fill="#0369A1"/>
+      <rect x="284" y="68" width="62" height="44" fill="#0EA5E9"/>
+      <text x="315" y="95" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800">500ml</text>
+    </g>
+
+    <!-- Front row of 4 bottles -->
+    <g transform="translate(0, 196)">
+      <rect x="12" y="18" width="66" height="162" rx="14" fill="url(#bottleGrad)" stroke="#0284C7" stroke-width="2.5"/>
+      <rect x="30" y="0" width="30" height="18" rx="4" fill="#0369A1"/>
+      <rect x="14" y="70" width="62" height="46" fill="#0284C7"/>
+      <text x="45" y="92" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="800">WATER</text>
+      <text x="45" y="108" text-anchor="middle" fill="#BAE6FD" font-size="11" font-weight="700">500ml</text>
+
+      <rect x="102" y="18" width="66" height="162" rx="14" fill="url(#bottleGrad)" stroke="#0284C7" stroke-width="2.5"/>
+      <rect x="120" y="0" width="30" height="18" rx="4" fill="#0369A1"/>
+      <rect x="104" y="70" width="62" height="46" fill="#0284C7"/>
+      <text x="135" y="92" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="800">WATER</text>
+      <text x="135" y="108" text-anchor="middle" fill="#BAE6FD" font-size="11" font-weight="700">500ml</text>
+
+      <rect x="192" y="18" width="66" height="162" rx="14" fill="url(#bottleGrad)" stroke="#0284C7" stroke-width="2.5"/>
+      <rect x="210" y="0" width="30" height="18" rx="4" fill="#0369A1"/>
+      <rect x="194" y="70" width="62" height="46" fill="#0284C7"/>
+      <text x="225" y="92" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="800">WATER</text>
+      <text x="225" y="108" text-anchor="middle" fill="#BAE6FD" font-size="11" font-weight="700">500ml</text>
+
+      <rect x="282" y="18" width="66" height="162" rx="14" fill="url(#bottleGrad)" stroke="#0284C7" stroke-width="2.5"/>
+      <rect x="300" y="0" width="30" height="18" rx="4" fill="#0369A1"/>
+      <rect x="284" y="70" width="62" height="46" fill="#0284C7"/>
+      <text x="315" y="92" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="800">WATER</text>
+      <text x="315" y="108" text-anchor="middle" fill="#BAE6FD" font-size="11" font-weight="700">500ml</text>
+    </g>
+    <text x="180" y="406" text-anchor="middle" fill="#0369A1" font-size="14" font-weight="700">EXP: 2027-06-30 · SEALED</text>
+  </g>
+
+  <!-- RIGHT GROUP (xmin:530..890, ymin:260..780 in 0-1000 normalized => x:530..890, y:182..546) -->
+  <!-- 4 Sealed Cream Cracker Biscuit Packets -->
+  <g transform="translate(546, 198)">
+    <rect x="0" y="0" width="328" height="72" rx="12" fill="url(#biscuitGrad)" stroke="#92400E" stroke-width="2.5"/>
+    <text x="164" y="34" text-anchor="middle" fill="#FFFFFF" font-size="19" font-weight="800">CREAM CRACKER BISCUITS</text>
+    <text x="164" y="55" text-anchor="middle" fill="#FEF3C7" font-size="13" font-weight="700">READY TO EAT · SEALED PACKET #1</text>
+
+    <rect x="0" y="86" width="328" height="72" rx="12" fill="url(#biscuitGrad)" stroke="#92400E" stroke-width="2.5"/>
+    <text x="164" y="120" text-anchor="middle" fill="#FFFFFF" font-size="19" font-weight="800">CREAM CRACKER BISCUITS</text>
+    <text x="164" y="141" text-anchor="middle" fill="#FEF3C7" font-size="13" font-weight="700">READY TO EAT · SEALED PACKET #2</text>
+
+    <rect x="0" y="172" width="328" height="72" rx="12" fill="url(#biscuitGrad)" stroke="#92400E" stroke-width="2.5"/>
+    <text x="164" y="206" text-anchor="middle" fill="#FFFFFF" font-size="19" font-weight="800">CREAM CRACKER BISCUITS</text>
+    <text x="164" y="227" text-anchor="middle" fill="#FEF3C7" font-size="13" font-weight="700">READY TO EAT · SEALED PACKET #3</text>
+
+    <rect x="0" y="258" width="328" height="72" rx="12" fill="url(#biscuitGrad)" stroke="#92400E" stroke-width="2.5"/>
+    <text x="164" y="292" text-anchor="middle" fill="#FFFFFF" font-size="19" font-weight="800">CREAM CRACKER BISCUITS</text>
+    <text x="164" y="313" text-anchor="middle" fill="#FEF3C7" font-size="13" font-weight="700">READY TO EAT · SEALED PACKET #4</text>
+  </g>
+</svg>

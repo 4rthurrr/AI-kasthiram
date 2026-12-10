@@ -361,6 +361,153 @@ export class AllocationToolExecutor {
   }
 }
 
+export const TOOL_HUMAN_METADATA: Record<
+  string,
+  { title: string; phase: "INSPECT" | "SIMULATE" | "AUDIT" }
+> = {
+  get_confirmed_inventory: {
+    title: "Inspected Verified Physical Stock",
+    phase: "INSPECT",
+  },
+  get_confirmed_household_requirements: {
+    title: "Read Anonymized Family Requests",
+    phase: "INSPECT",
+  },
+  get_approved_constraints: {
+    title: "Checked Family Safety & Cooking Rules",
+    phase: "INSPECT",
+  },
+  simulate_allocation: {
+    title: "Simulated Mathematical Allocation",
+    phase: "SIMULATE",
+  },
+  compare_allocation_strategies: {
+    title: "Compared Fairness Across Strategies",
+    phase: "SIMULATE",
+  },
+  validate_allocation: {
+    title: "Audited Conservation & Constraint Rules",
+    phase: "AUDIT",
+  },
+  get_unfulfilled_requirements: {
+    title: "Calculated Remaining Supply Deficits",
+    phase: "AUDIT",
+  },
+};
+
+/**
+ * Extracts plain-English, verifiable observations directly from real tool outputs
+ * so users see concrete evidence of what the agent discovered at every step.
+ */
+export function extractConcreteToolFindings(
+  toolName: string,
+  result: Record<string, unknown>
+): string[] {
+  try {
+    if (toolName === "get_confirmed_inventory") {
+      const products = (result.products as Array<{
+        productName: string;
+        availableStock: number;
+        distributionUnit: string;
+        baseTotal: number;
+        baseUnit: string;
+      }>) ?? [];
+      const active = products.filter((p) => p.availableStock > 0);
+      return active.slice(0, 4).map(
+        (p) =>
+          `${p.productName.split(" (")[0]}: ${p.availableStock} ${p.distributionUnit} (${p.baseTotal} ${p.baseUnit})`
+      );
+    }
+
+    if (toolName === "get_confirmed_household_requirements") {
+      const households = (result.households as Array<{
+        householdCode: string;
+        reportedSize: number;
+        requests: Array<unknown>;
+      }>) ?? [];
+      return households.map(
+        (h) =>
+          `${h.householdCode} (family of ${h.reportedSize}): ${h.requests.length} verified supply request(s)`
+      );
+    }
+
+    if (toolName === "get_approved_constraints") {
+      const cons = (result.approvedConstraints as Array<{
+        householdCode: string;
+        label: string;
+      }>) ?? [];
+      if (cons.length === 0) return ["No special exclusions active."];
+      return cons.map((c) => `${c.householdCode} → ${c.label}`);
+    }
+
+    if (toolName === "compare_allocation_strategies") {
+      const comps = (result.comparisons as Array<{
+        strategyId: string;
+        summary: {
+          minProductHouseholdFulfilmentPct: number;
+          fullyCompletedKits: number;
+          totalHouseholds: number;
+        };
+      }>) ?? [];
+      return comps.map(
+        (c) =>
+          `${c.strategyId}: lowest family gets ${c.summary.minProductHouseholdFulfilmentPct}% · ${c.summary.fullyCompletedKits}/${c.summary.totalHouseholds} full kits`
+      );
+    }
+
+    if (toolName === "simulate_allocation") {
+      const summary = result.summary as
+        | {
+            minProductHouseholdFulfilmentPct: number;
+            fullyCompletedKits: number;
+            totalHouseholds: number;
+          }
+        | undefined;
+      if (!summary) return [];
+      return [
+        `Strategy ${String(result.strategyId)}: lowest family floor = ${summary.minProductHouseholdFulfilmentPct}%, ${summary.fullyCompletedKits}/${summary.totalHouseholds} complete kits`,
+      ];
+    }
+
+    if (toolName === "validate_allocation") {
+      const v = result.validation as
+        | {
+            valid: boolean;
+            inventoryConserved: boolean;
+            noNegativeStock: boolean;
+            constraintsRespected: boolean;
+            prioritiesRespected: boolean;
+          }
+        | undefined;
+      if (!v) return [];
+      return [
+        `Stock conserved: ${v.inventoryConserved ? "PASS" : "FAIL"} · Zero negative stock: ${v.noNegativeStock ? "PASS" : "FAIL"}`,
+        `Family constraints honored: ${v.constraintsRespected ? "PASS" : "FAIL"} · Priority order: ${v.prioritiesRespected ? "PASS" : "FAIL"}`,
+      ];
+    }
+
+    if (toolName === "get_unfulfilled_requirements") {
+      const unmet = (result.unmetByProduct as Array<{
+        productName: string;
+        unfulfilledUnits: number;
+        distributionUnit: string;
+        unfulfilledBaseQty: number;
+        baseUnit: string;
+      }>) ?? [];
+      if (unmet.length === 0) {
+        return ["0 remaining supply deficits — all family requests covered."];
+      }
+      return unmet.map(
+        (u) =>
+          `Shortage: ${u.productName.split(" (")[0]} needs +${u.unfulfilledUnits} ${u.distributionUnit} (${u.unfulfilledBaseQty} ${u.baseUnit})`
+      );
+    }
+  } catch {
+    return [];
+  }
+  return [];
+}
+
 function summarizeSimulationForLlm(sim: AllocationSimulationResult) {
   return {
     simulationId: sim.simulationId,

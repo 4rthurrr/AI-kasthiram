@@ -250,6 +250,50 @@ export default function LandingPage() {
             </motion.div>
           </div>
 
+          {/* 3-Act Visual Explanation: How the AI Agents Actually Work */}
+          <div className="max-w-5xl mx-auto pt-6 border-t border-slate-800/80 space-y-4">
+            <div className="text-center text-xs font-bold uppercase tracking-widest text-teal-300">
+              How the Multi-Agent System Actually Works (Zero Guesswork)
+            </div>
+            <div className="grid md:grid-cols-3 gap-4 text-left">
+              {[
+                {
+                  act: "ACT 1 · SEE & HEAR",
+                  title: "Vision + Sinhala/Tamil Agents",
+                  detail:
+                    "Scans physical donation photos with bounding boxes & flags missing expiry dates; extracts family requests and cooking/infant rules from Sinhala, Tamil, or mobile submissions.",
+                },
+                {
+                  act: "ACT 2 · REASON & SIMULATE",
+                  title: "7-Tool Function-Calling Agent",
+                  detail:
+                    "Streams live tool calls to inspect stock, compare FCFS (33.3%) vs Balanced (75.0%), audit zero broken constraints, and explain exact trade-offs in plain English.",
+                },
+                {
+                  act: "ACT 3 · LOCK & ADAPT",
+                  title: "Human Approval + Trilingual Appeals",
+                  detail:
+                    "Coordinators lock stock atomically in PostgreSQL for printable packing kits, while the Shortage Agent drafts verified English/Sinhala/Tamil donor appeals.",
+                },
+              ].map((step) => (
+                <div
+                  key={step.act}
+                  className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-1.5"
+                >
+                  <div className="text-[10px] font-mono-data font-bold text-teal-400">
+                    {step.act}
+                  </div>
+                  <div className="text-sm font-bold text-white">
+                    {step.title}
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {step.detail}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* Key Verified Stats Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-5xl mx-auto pt-4 border-t border-slate-800/80 text-xs text-center">
             <div>

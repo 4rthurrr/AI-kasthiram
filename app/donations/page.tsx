@@ -211,7 +211,10 @@ export default function DonationsIntakePage() {
         return;
       }
 
-      // Public Demo Mode: load clearly labeled recorded fixture
+      // Public Demo Mode: show synthetic physical table photo + clearly labeled recorded vision bounding boxes
+      if (!previewUrl) {
+        setPreviewUrl("/sample-donation-table.svg");
+      }
       populateRowsFromExtraction(RECORDED_DONATION_FIXTURE.items, {
         mode: "RECORDED_DEMO",
         modelId: "recorded-vision-fixture (Public Demo Mode)",
@@ -220,7 +223,7 @@ export default function DonationsIntakePage() {
       });
       setFeedback({
         type: "info",
-        text: "Loaded RECORDED DEMO FIXTURE (8 × 500 ml water + 4 biscuit packets). Edit counts or reject items, then confirm to update your sandbox inventory.",
+        text: "Loaded sample packing-table photo with RECORDED DEMO bounding boxes (8 water bottles + 4 biscuit packets). Inspect how AI flags the occluded expiry date before you confirm.",
       });
     } finally {
       setAnalyzing(false);
@@ -417,20 +420,36 @@ export default function DonationsIntakePage() {
           </Button>
 
           {aiMeta && (
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-mono-data font-bold text-slate-800">
-                  {aiMeta.modelId}
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-slate-900">
+                  Vision Agent Reasoning Check
                 </span>
                 <Badge
                   variant={aiMeta.mode === "LIVE_GEMINI" ? "emerald" : "amber"}
                 >
                   {aiMeta.mode === "LIVE_GEMINI"
-                    ? "LIVE GEMINI"
+                    ? `LIVE (${aiMeta.modelId})`
                     : "RECORDED FIXTURE"}
                 </Badge>
               </div>
-              <p className="text-slate-600">{aiMeta.sceneSummary}</p>
+              <p className="text-slate-700 leading-relaxed">
+                <strong>Observed:</strong> {aiMeta.sceneSummary}
+              </p>
+              <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+                <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+                  <div className="font-bold">Confirmed Visually</div>
+                  <div>
+                    {rows.filter((r) => r.uncertainty === "LOW").length} high-clarity item(s)
+                  </div>
+                </div>
+                <div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
+                  <div className="font-bold">Refused to Guess</div>
+                  <div>
+                    {rows.reduce((s, r) => s + r.missingInformation.length, 0)} missing detail(s) flagged
+                  </div>
+                </div>
+              </div>
               {aiMeta.warnings.map((w, idx) => (
                 <div
                   key={idx}

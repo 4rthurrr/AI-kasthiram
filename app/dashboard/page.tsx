@@ -79,6 +79,65 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* 4-Agent Live Operational Pipeline Strip */}
+      <Card className="p-4 bg-[#071324] text-white border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="text-xs font-bold uppercase tracking-wider text-teal-300 flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5" />
+            4-Agent Gemini Intelligence Pipeline (Live Status)
+          </div>
+          <span className="text-[11px] font-mono-data text-slate-400">
+            Model: {health.liveAiConfigured ? health.modelId : "Demo Sandbox"} · Human Approval Gates Active
+          </span>
+        </div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          {[
+            {
+              step: "Agent 1 · Vision",
+              title: "Donation Perception",
+              status: `${donationsCount} batch(es) verified`,
+              href: "/donations",
+            },
+            {
+              step: "Agent 2 · Multilingual",
+              title: "Household Understanding",
+              status: `${snapshot.households.length} families · SI/TA/EN`,
+              href: "/households",
+            },
+            {
+              step: "Agent 3 · Tool Calling",
+              title: "Allocation Planner",
+              status: `Min floor ${formatPercent(balancedSim.summary.minProductHouseholdFulfilment)}`,
+              href: "/allocation",
+            },
+            {
+              step: "Agent 4 · Comms",
+              title: "Shortage Appeals",
+              status:
+                activeShortages.length > 0
+                  ? `${activeShortages.length} deficit(s) active`
+                  : "0 deficits remaining",
+              href: "/shortages",
+            },
+          ].map((a) => (
+            <Link
+              key={a.href}
+              href={a.href}
+              className="p-3 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 hover:border-teal-500/50 transition-all flex flex-col justify-between gap-1.5"
+            >
+              <div className="text-[10px] font-bold uppercase tracking-wider text-teal-400">
+                {a.step}
+              </div>
+              <div className="font-bold text-white">{a.title}</div>
+              <div className="text-[11px] text-slate-300 font-mono-data flex items-center justify-between">
+                <span>{a.status}</span>
+                <ArrowRight className="w-3 h-3 text-teal-400" />
+              </div>
+            </Link>
+          ))}
+        </div>
+      </Card>
+
       {/* KPI Row — All Derived from Actual State */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <Card className="p-4">

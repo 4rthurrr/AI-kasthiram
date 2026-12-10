@@ -645,10 +645,10 @@ export default function HouseholdsPage() {
           </Button>
 
           {extractionMeta && (
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-800">
-                  Detected: {extractionMeta.detectedLanguage}
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-slate-900">
+                  Multilingual Agent Evidence Trace ({extractionMeta.detectedLanguage})
                 </span>
                 <Badge
                   variant={
@@ -660,15 +660,38 @@ export default function HouseholdsPage() {
                     : "RECORDED SAMPLE"}
                 </Badge>
               </div>
-              <p className="text-slate-700">
-                <strong>English Summary:</strong>{" "}
+              <p className="text-slate-700 leading-relaxed">
+                <strong>English Translation:</strong>{" "}
                 {extractionMeta.translatedSummary}
               </p>
+              {(reqLines.length > 0 || constraints.length > 0) && (
+                <div className="p-2.5 rounded-lg bg-white border border-slate-200 space-y-1.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
+                    Source Phrase → Extracted Actionable Rule
+                  </div>
+                  {constraints.map((c) => (
+                    <div key={c.localId} className="text-[11px] text-amber-900">
+                      <span className="italic">&ldquo;{c.sourceEvidence}&rdquo;</span>{" "}
+                      <span className="font-bold text-teal-700">→</span>{" "}
+                      <strong>{c.label}</strong>
+                    </div>
+                  ))}
+                  {reqLines.slice(0, 3).map((r) => (
+                    <div key={r.localId} className="text-[11px] text-slate-700">
+                      <span className="italic">&ldquo;{r.sourceEvidence}&rdquo;</span>{" "}
+                      <span className="font-bold text-teal-700">→</span>{" "}
+                      <span className="font-mono-data font-semibold">
+                        {r.requestedQuantity} × {r.distributionUnit}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
               {extractionMeta.clarificationQuestions.length > 0 && (
                 <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 space-y-1">
                   <div className="font-bold text-[11px] flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5" />
-                    Clarification Questions for Volunteer
+                    AI Clarification Questions for Volunteer
                   </div>
                   {extractionMeta.clarificationQuestions.map((q, i) => (
                     <div key={i}>• {q}</div>

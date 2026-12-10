@@ -2,35 +2,49 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
+import { motion, AnimatePresence } from "motion/react";
 import {
   AlertTriangle,
-  ArrowRight,
+  ArrowLeftRight,
   Bot,
   CheckCircle2,
   Code2,
-  Cpu,
   Droplets,
-  Eye,
+  Loader2,
   Lock,
   PackageCheck,
   Play,
-  Scale,
-  SearchCheck,
   ShieldCheck,
   Sparkles,
-  Terminal,
-  UserCheck,
 } from "lucide-react";
 import { useReliefKit } from "@/components/providers/ReliefKitProvider";
-import { simulateAllocation } from "@/lib/allocation/engine";
+import { compareStrategies, simulateAllocation } from "@/lib/allocation/engine";
 import { STRATEGY_CATALOG } from "@/lib/allocation/strategies";
-import { runDemoAllocationPlanner } from "@/lib/ai/allocation-agent";
+import {
+  runDemoAllocationPlanner,
+  type AgentStreamEvent,
+} from "@/lib/ai/allocation-agent";
 import { PRODUCT_IDS } from "@/lib/demo/fixtures";
 import type { StrategyId } from "@/lib/schemas/domain";
 import { AllocationFlowGraph } from "@/components/allocation/AllocationFlowGraph";
+import { GeminiSpark } from "@/components/brand/GeminiSpark";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 import { formatBaseQuantity, formatPercent } from "@/lib/utils";
+
+type CanvasTab = "graph" | "compare" | "table";
+
+interface LiveFeedItem {
+  id: string;
+  round: number;
+  toolName: string;
+  title: string;
+  phase: "INSPECT" | "SIMULATE" | "AUDIT";
+  status: "RUNNING" | "SUCCESS" | "REJECTED" | "ERROR";
+  durationMs?: number;
+  summary?: string;
+  findings: string[];
+  args: Record<string, unknown>;
+}
 
 const STRATEGIES: StrategyId[] = [
   "BALANCED_PROPORTIONAL",
@@ -39,36 +53,9 @@ const STRATEGIES: StrategyId[] = [
   "COORDINATOR_PRIORITY",
 ];
 
-const HUMAN_TOOL_LABELS: Record<string, { title: string; stage: 1 | 2 | 3 }> = {
-  get_confirmed_inventory: {
-    title: "Checked Verified Physical Stock",
-    stage: 1,
-  },
-  get_confirmed_household_requirements: {
-    title: "Read Family Supply Requests",
-    stage: 1,
-  },
-  get_approved_constraints: {
-    title: "Checked Cooking & Baby Size Rules",
-    stage: 1,
-  },
-  simulate_allocation: {
-    title: "Calculated Math Allocation Plan",
-    stage: 2,
-  },
-  compare_allocation_strategies: {
-    title: "Compared Fairness Across Strategies",
-    stage: 2,
-  },
-  validate_allocation: {
-    title: "Audited Safety & Zero-Error Rules",
-    stage: 3,
-  },
-  get_unfulfilled_requirements: {
-    title: "Measured Remaining Supply Gaps",
-    stage: 3,
-  },
-};
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export default function AllocationCommandPage() {
   const {
@@ -85,91 +72,237 @@ export default function AllocationCommandPage() {
   const [selectedStrategy, setSelectedStrategy] = useState<StrategyId>(
     "BALANCED_PROPORTIONAL"
   );
+  const [activeTab, setActiveTab] = useState<CanvasTab>("graph");
   const [runningAgent, setRunningAgent] = useState(false);
-  const [showTechnicalTools, setShowTechnicalTools] = useState(false);
+  const [activePhase, setActivePhase] = useState<
+    "IDLE" | "INSPECT" | "SIMULATE" | "AUDIT" | "DECIDE" | "DONE"
+  >("IDLE");
+  const [liveStatusLine, setLiveStatusLine] = useState<string>("");
+  const [feedItems, setFeedItems] = useState<LiveFeedItem[]>([]);
+  const [showRawTools, setShowRawTools] = useState(false);
+
   const [approving, setApproving] = useState(false);
   const [addingWater, setAddingWater] = useState(false);
-  const [statusBanner, setStatusBanner] = useState<{
+  const [banner, setBanner] = useState<{
     type: "success" | "error" | "info";
     text: string;
   } | null>(null);
 
+  const allComparisons = useMemo(() => compareStrategies(snapshot), [snapshot]);
   const activeSim = useMemo(
     () => simulateAllocation(snapshot, selectedStrategy),
     [snapshot, selectedStrategy]
   );
-
-  const fcfsBaseline = useMemo(
-    () => simulateAllocation(snapshot, "FCFS"),
-    [snapshot]
+  const fcfsSim = useMemo(
+    () => allComparisons.find((s) => s.strategyId === "FCFS")!,
+    [allComparisons]
   );
-
   const balancedSim = useMemo(
-    () => simulateAllocation(snapshot, "BALANCED_PROPORTIONAL"),
+    () => allComparisons.find((s) => s.strategyId === "BALANCED_PROPORTIONAL")!,
+    [allComparisons]
+  );
+
+  const fcfsWater = fcfsSim.productMetrics.find(
+    (m) => m.productId === PRODUCT_IDS.WATER
+  );
+  const balancedWater = balancedSim.productMetrics.find(
+    (m) => m.productId === PRODUCT_IDS.WATER
+  );
+
+  const activeConstraintGuards = useMemo(
+    () =>
+      snapshot.households.flatMap((hh) =>
+        hh.constraints
+          .filter((c) => c.approved)
+          .map((c) => ({
+            code: hh.householdCode,
+            label: c.label,
+            type: c.constraintType,
+          }))
+      ),
     [snapshot]
   );
-
-  const waterMetric = activeSim.productMetrics.find(
-    (m) => m.productId === PRODUCT_IDS.WATER
-  );
-  const fcfsWaterMetric = fcfsBaseline.productMetrics.find(
-    (m) => m.productId === PRODUCT_IDS.WATER
-  );
-  const balancedWaterMetric = balancedSim.productMetrics.find(
-    (m) => m.productId === PRODUCT_IDS.WATER
-  );
-
-  // Derive which of the 4 Agentic Stages are completed from REAL tool events
-  const completedStages = useMemo(() => {
-    const events = lastRecommendation?.toolEvents ?? [];
-    const s1 = events.some((e) => HUMAN_TOOL_LABELS[e.toolName]?.stage === 1);
-    const s2 = events.some((e) => HUMAN_TOOL_LABELS[e.toolName]?.stage === 2);
-    const s3 = events.some((e) => HUMAN_TOOL_LABELS[e.toolName]?.stage === 3);
-    const s4 = Boolean(lastRecommendation);
-    return { s1, s2, s3, s4 };
-  }, [lastRecommendation]);
 
   async function handleRunAgent() {
     setRunningAgent(true);
-    setStatusBanner(null);
+    setBanner(null);
+    setFeedItems([]);
+    setLastRecommendation(null);
+    setActivePhase("INSPECT");
+    setLiveStatusLine(
+      mode === "LIVE"
+        ? "Connecting to live Google Gemini agent stream..."
+        : "Starting real deterministic tool loop..."
+    );
 
     try {
       if (mode === "LIVE") {
         const res = await fetch("/api/ai/allocation", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({}),
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "text/event-stream",
+          },
+          body: JSON.stringify({ stream: true }),
         });
-        const data = await res.json();
+
         if (!res.ok) {
-          setStatusBanner({
+          const errData = await res.json().catch(() => ({}));
+          setBanner({
             type: "error",
-            text: `${data.error ?? "Live Gemini agent failed."} You can retry or switch to Public Demo Mode to watch the deterministic tool loop.`,
+            text: `${errData.error ?? "Live Gemini agent failed."} You can retry or switch to Demo Sandbox.`,
           });
+          setActivePhase("IDLE");
           return;
         }
-        setLastRecommendation(data.recommendation);
-        setSelectedStrategy(data.recommendation.recommendedStrategyId);
-        setStatusBanner({
-          type: "success",
-          text: `Live Gemini Agent (${data.recommendation.modelId}) autonomously ran ${data.recommendation.toolEvents.length} verified planning tools in ${data.recommendation.totalDurationMs} ms and recommends ${data.recommendation.recommendedStrategyId}.`,
-        });
+
+        const reader = res.body?.getReader();
+        if (!reader) {
+          throw new Error("Streaming reader unavailable");
+        }
+
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const chunks = buffer.split("\n\n");
+          buffer = chunks.pop() ?? "";
+
+          for (const chunk of chunks) {
+            const line = chunk
+              .split("\n")
+              .find((l) => l.startsWith("data: "));
+            if (!line) continue;
+            const ev = JSON.parse(line.slice(6)) as AgentStreamEvent;
+
+            if (ev.type === "phase") {
+              setActivePhase(ev.phase);
+              setLiveStatusLine(ev.message);
+            } else if (ev.type === "tool_start") {
+              setActivePhase(ev.phase);
+              setLiveStatusLine(`Agent calling ${ev.toolName}()...`);
+              setFeedItems((prev) => [
+                ...prev,
+                {
+                  id: `${ev.round}-${ev.toolName}-${prev.length}`,
+                  round: ev.round,
+                  toolName: ev.toolName,
+                  title: ev.title,
+                  phase: ev.phase,
+                  status: "RUNNING",
+                  findings: [],
+                  args: ev.args,
+                },
+              ]);
+            } else if (ev.type === "tool_result") {
+              setFeedItems((prev) => {
+                const idx = [...prev]
+                  .reverse()
+                  .findIndex(
+                    (it) =>
+                      it.toolName === ev.event.toolName && it.status === "RUNNING"
+                  );
+                const realIdx = idx >= 0 ? prev.length - 1 - idx : -1;
+                const completed: LiveFeedItem = {
+                  id: `${ev.event.round}-${ev.event.toolName}-${Date.now()}`,
+                  round: ev.event.round,
+                  toolName: ev.event.toolName,
+                  title: ev.title,
+                  phase: ev.phase,
+                  status: ev.event.status,
+                  durationMs: ev.event.durationMs,
+                  summary: ev.event.resultSummary,
+                  findings: ev.findings,
+                  args: ev.event.args,
+                };
+                if (realIdx >= 0) {
+                  const copy = [...prev];
+                  copy[realIdx] = completed;
+                  return copy;
+                }
+                return [...prev, completed];
+              });
+            } else if (ev.type === "complete") {
+              setLastRecommendation(ev.recommendation);
+              setSelectedStrategy(ev.recommendation.recommendedStrategyId);
+              setActivePhase("DONE");
+              setLiveStatusLine(
+                `Completed in ${ev.recommendation.totalDurationMs} ms via ${ev.recommendation.modelId}`
+              );
+            } else if (ev.type === "error") {
+              setBanner({
+                type: "error",
+                text: `${ev.message} You can retry or switch to Demo Sandbox.`,
+              });
+              setActivePhase("IDLE");
+            }
+          }
+        }
         return;
       }
 
-      // Public Demo Mode: executes the REAL AllocationToolExecutor tools locally with 0 Gemini quota
-      const { recommendation } = runDemoAllocationPlanner(snapshot);
+      // Public Demo Mode: executes the REAL AllocationToolExecutor tools and plays each real step progressively
+      const { recommendation, detailedSteps } = runDemoAllocationPlanner(snapshot);
+
+      for (const step of detailedSteps) {
+        setActivePhase(step.phase);
+        setLiveStatusLine(`Running ${step.title.toLowerCase()}...`);
+        const tempId = `demo-${step.event.round}-${step.event.toolName}-${Math.random()}`;
+        setFeedItems((prev) => [
+          ...prev,
+          {
+            id: tempId,
+            round: step.event.round,
+            toolName: step.event.toolName,
+            title: step.title,
+            phase: step.phase,
+            status: "RUNNING",
+            findings: [],
+            args: step.event.args,
+          },
+        ]);
+        await sleep(220);
+        setFeedItems((prev) =>
+          prev.map((it) =>
+            it.id === tempId
+              ? {
+                  ...it,
+                  status: step.event.status,
+                  durationMs: step.event.durationMs,
+                  summary: step.event.resultSummary,
+                  findings: step.findings,
+                }
+              : it
+          )
+        );
+        // Morph graph live when the agent compares strategies!
+        if (step.event.toolName === "compare_allocation_strategies") {
+          setSelectedStrategy("FCFS");
+          await sleep(260);
+          setSelectedStrategy(recommendation.recommendedStrategyId);
+        }
+      }
+
+      setActivePhase("DECIDE");
+      setLiveStatusLine("Finalizing verified recommendation for coordinator...");
+      await sleep(180);
+
       setLastRecommendation(recommendation);
       setSelectedStrategy(recommendation.recommendedStrategyId);
-      setStatusBanner({
-        type: "info",
-        text: `Agentic Planner executed ${recommendation.toolEvents.length} real planning tools in Public Demo Mode (0 Gemini quota used). Sign in to run live Gemini 3.8 Flash.`,
-      });
+      setActivePhase("DONE");
+      setLiveStatusLine(
+        `Verified ${detailedSteps.length} real planning tools (Demo Sandbox · 0 Gemini quota)`
+      );
     } catch {
-      setStatusBanner({
+      setBanner({
         type: "error",
-        text: "Unexpected error running allocation planner.",
+        text: "Unexpected error running the agent stream.",
       });
+      setActivePhase("IDLE");
     } finally {
       setRunningAgent(false);
     }
@@ -177,13 +310,13 @@ export default function AllocationCommandPage() {
 
   async function handleApprovePlan() {
     setApproving(true);
-    setStatusBanner(null);
+    setBanner(null);
     try {
       const res = await approveAllocationPlan(
         selectedStrategy,
         lastRecommendation
       );
-      setStatusBanner({
+      setBanner({
         type: res.ok ? "success" : "error",
         text: res.message,
       });
@@ -194,39 +327,31 @@ export default function AllocationCommandPage() {
 
   async function handleAdaptiveWaterArrival() {
     setAddingWater(true);
-    setStatusBanner(null);
+    setBanner(null);
     try {
       const waterProduct = snapshot.products.find(
         (p) => p.sku === "WATER-500ML" || p.category === "DRINKING_WATER"
       );
-      if (!waterProduct) {
-        setStatusBanner({
-          type: "error",
-          text: "Water product not found in catalog.",
-        });
-        return;
-      }
+      if (!waterProduct) return;
       const res = await confirmDonationBatch({
         submissionId: `ADAPTIVE-WATER-${Date.now()}`,
         sourceType: "MANUAL",
-        notes:
-          "Adaptive demonstration arrival: +8 sealed 500 ml water bottles (+4 L)",
+        notes: "Adaptive resupply: +8 sealed 500 ml water bottles (+4 L)",
         items: [
           {
             productId: waterProduct.id,
             detectedQuantity: 8,
             confirmedQuantity: 8,
             conditionStatus: "GOOD",
-            sourceEvidence:
-              "Newly arrived donor carton: 8 × 500 ml sealed water bottles",
+            sourceEvidence: "Newly arrived donor carton: 8 × 500 ml water",
             rejected: false,
           },
         ],
       });
-      setStatusBanner({
+      setBanner({
         type: res.ok ? "success" : "error",
         text: res.ok
-          ? `+8 × 500 ml water bottles (+4 L) confirmed! Watch the 4 L water shortage disappear and every household jump to 100% fulfilment.`
+          ? "+8 × 500 ml water bottles (+4 L) added! Watch the water shortage vanish and every household reach 100%."
           : res.message,
       });
     } finally {
@@ -235,603 +360,532 @@ export default function AllocationCommandPage() {
   }
 
   const canApproveInLive = mode === "DEMO" || user?.role === "coordinator";
-
-  const agentSteps = [
-    {
-      num: "1",
-      title: "Inspect Reality",
-      desc: "Reads verified stock, family needs & cooking/diaper rules",
-      done: completedStages.s1,
-      icon: Eye,
-    },
-    {
-      num: "2",
-      title: "Test Strategies",
-      desc: "Simulates First-Come vs Balanced math without guessing",
-      done: completedStages.s2,
-      icon: Scale,
-    },
-    {
-      num: "3",
-      title: "Audit Safety",
-      desc: "Verifies 0 negative stock & 0 broken family constraints",
-      done: completedStages.s3,
-      icon: SearchCheck,
-    },
-    {
-      num: "4",
-      title: "Human Approval",
-      desc: "Explains why & waits for a Coordinator to lock kits",
-      done: completedStages.s4,
-      icon: UserCheck,
-    },
-  ];
+  const phaseOrder = ["INSPECT", "SIMULATE", "AUDIT", "DECIDE", "DONE"] as const;
+  const phaseIdx =
+    activePhase === "IDLE" ? -1 : phaseOrder.indexOf(activePhase);
 
   return (
-    <div className="space-y-5 overflow-x-hidden">
-      {/* =====================================================================
-          PROMINENT AGENTIC AI HERO SPOTLIGHT (Unmistakable & Easy to Understand)
-         ===================================================================== */}
-      <section className="rounded-2xl bg-[#0B192C] text-white border border-teal-500/40 shadow-lg p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-500/20 border border-teal-400/40 text-teal-300 text-xs font-bold">
-                <Bot className="w-3.5 h-3.5" />
-                AGENTIC AI DECISION ENGINE
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-mono-data">
-                <Lock className="w-3 h-3 text-teal-400" />
-                7 Read-Only Math Tools · Human Approval Required
-              </span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
-              Gemini Agentic Allocation Command Center
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-3xl leading-relaxed">
-              Unlike a chatbot that guesses numbers, our{" "}
-              <strong className="text-teal-300">Gemini Agent</strong> actually
-              calls real mathematical tools to inspect stock, compare fairness
-              strategies, audit every family&apos;s safety constraints, and
-              recommend a verified packing plan for you to approve.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <Button
-              variant="primary"
-              size="lg"
-              onClick={handleRunAgent}
-              disabled={runningAgent}
-              className="bg-teal-500 hover:bg-teal-400 text-[#0B192C] font-extrabold shadow-md border-0"
-            >
-              <Sparkles className={`w-4 h-4 ${runningAgent ? "animate-spin" : ""}`} />
-              {runningAgent
-                ? "Agent Calling Real Tools..."
-                : mode === "LIVE"
-                  ? "Ask Live Gemini Agent to Plan"
-                  : "Run Agentic AI Tool Loop"}
-            </Button>
-
-            <Button
-              variant="outline"
-              size="md"
-              onClick={handleAdaptiveWaterArrival}
-              disabled={addingWater}
-              className="bg-slate-800/80 text-teal-200 border-slate-700 hover:bg-slate-700"
-              title="Simulate 8 more 500 ml water bottles arriving to watch the AI plan adapt live"
-            >
-              <Droplets className="w-4 h-4 text-teal-400" />
-              {addingWater ? "Adding..." : "+8 Water Bottles (+4 L)"}
-            </Button>
-          </div>
+    <div className="space-y-4 overflow-x-hidden">
+      {/* Clean, Uncluttered Top Command Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+            <GeminiSpark size={20} />
+            Agentic Allocation Studio
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600">
+            Watch the AI agent inspect stock, enforce family safety rules,
+            compare strategies live, and explain its recommendation before you
+            approve.
+          </p>
         </div>
 
-        {/* Visual 4-Step Agentic Pipeline */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {agentSteps.map((step, index) => {
-            const Icon = step.icon;
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleAdaptiveWaterArrival}
+            disabled={addingWater}
+          >
+            <Droplets className="w-4 h-4 text-teal-600" />
+            {addingWater ? "Adding..." : "+8 Water (+4 L)"}
+          </Button>
+          <Button
+            variant="navy"
+            size="md"
+            onClick={handleRunAgent}
+            disabled={runningAgent}
+            className="gemini-border-glow"
+          >
+            {runningAgent ? (
+              <Loader2 className="w-4 h-4 animate-spin text-teal-300" />
+            ) : (
+              <Sparkles className="w-4 h-4 text-teal-300" />
+            )}
+            {runningAgent
+              ? "Agent Working..."
+              : mode === "LIVE"
+                ? "Run Live Gemini Agent"
+                : "Watch Agent Reason & Plan"}
+          </Button>
+        </div>
+      </div>
+
+      {/* Compact Live 4-Stage Progress Bar */}
+      <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="grid grid-cols-4 gap-2 flex-1">
+          {[
+            { key: "INSPECT", num: "1", label: "Inspect Stock & Rules" },
+            { key: "SIMULATE", num: "2", label: "Simulate Strategies" },
+            { key: "AUDIT", num: "3", label: "Audit Invariants" },
+            { key: "DECIDE", num: "4", label: "Explain & Approve" },
+          ].map((st, idx) => {
+            const isComplete = phaseIdx > idx || activePhase === "DONE";
+            const isCurrent = phaseIdx === idx && runningAgent;
             return (
-              <motion.div
-                key={step.num}
-                initial={{ opacity: 0.85 }}
-                animate={{
-                  opacity: 1,
-                  scale: runningAgent ? [1, 1.015, 1] : 1,
-                }}
-                transition={{
-                  duration: 0.6,
-                  delay: runningAgent ? index * 0.12 : 0,
-                  repeat: runningAgent ? Infinity : 0,
-                }}
-                className={`p-3.5 rounded-xl border transition-all ${
-                  step.done
-                    ? "bg-teal-950/60 border-teal-400/70 shadow-sm"
-                    : runningAgent
-                      ? "bg-slate-800/90 border-teal-400/50"
-                      : "bg-slate-900/60 border-slate-800"
+              <div
+                key={st.key}
+                className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs transition-all ${
+                  isComplete
+                    ? "bg-teal-50 border-teal-300 text-teal-900 font-semibold"
+                    : isCurrent
+                      ? "bg-[#071324] border-teal-400 text-white font-semibold"
+                      : "bg-slate-50 border-slate-200/80 text-slate-500"
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`w-6 h-6 rounded-full text-xs font-extrabold font-mono-data flex items-center justify-center ${
-                        step.done
-                          ? "bg-teal-400 text-[#0B192C]"
-                          : "bg-slate-800 text-slate-300 border border-slate-700"
-                      }`}
-                    >
-                      {step.done ? "✓" : step.num}
-                    </span>
-                    <span className="text-xs sm:text-sm font-bold text-white">
-                      {step.title}
-                    </span>
-                  </div>
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      step.done ? "text-teal-300" : "text-slate-500"
-                    }`}
-                  />
-                </div>
-                <p className="text-[11px] text-slate-300 mt-1.5 leading-snug">
-                  {step.desc}
-                </p>
-              </motion.div>
+                <span
+                  className={`w-5 h-5 rounded-full text-[10px] font-mono-data font-bold flex items-center justify-center shrink-0 ${
+                    isComplete
+                      ? "bg-teal-600 text-white"
+                      : isCurrent
+                        ? "bg-teal-400 text-[#071324] animate-pulse"
+                        : "bg-slate-200 text-slate-600"
+                  }`}
+                >
+                  {isComplete ? "✓" : st.num}
+                </span>
+                <span className="truncate">{st.label}</span>
+              </div>
             );
           })}
         </div>
 
-        {/* Plain-English Impact Callout (Immediately Understandable by Anyone!) */}
-        {fcfsWaterMetric && balancedWaterMetric && (
-          <div className="rounded-xl bg-[#112240] border border-slate-700/80 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-teal-300">
-                Why This Matters Right Now (Plain-English Comparison)
-              </div>
-              {fcfsWaterMetric.totalUnfulfilled > 0 ? (
-                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                  Drinking water is scarce ({fcfsWaterMetric.availableInventory * 0.5} L available vs{" "}
-                  {fcfsWaterMetric.totalDemand * 0.5} L requested).{" "}
-                  <strong className="text-amber-300">
-                    Without balancing (First-Come-First-Served)
-                  </strong>
-                  , the last family drops to{" "}
-                  <strong className="font-mono-data text-amber-300">
-                    {formatPercent(fcfsWaterMetric.minHouseholdFulfilmentRatio)}
-                  </strong>
-                  .{" "}
-                  <strong className="text-teal-300">
-                    With Gemini&apos;s Balanced Plan
-                  </strong>
-                  , every family gets at least{" "}
-                  <strong className="font-mono-data text-teal-300">
-                    {formatPercent(balancedWaterMetric.minHouseholdFulfilmentRatio)}
-                  </strong>{" "}
-                  from the exact same bottles — and families without cooking access
-                  never get uncooked rice.
-                </p>
-              ) : (
-                <p className="text-xs sm:text-sm text-emerald-300 font-medium">
-                  Supply shortage resolved! Verified inventory now covers 100% of
-                  confirmed family requests while enforcing all cooking and infant
-                  size constraints.
-                </p>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3 shrink-0">
-              <div className="text-center px-3 py-2 rounded-lg bg-slate-900/70 border border-slate-700">
-                <div className="text-[10px] uppercase text-slate-400 font-semibold">
-                  Unbalanced FCFS
-                </div>
-                <div className="font-mono-data text-lg font-extrabold text-amber-300">
-                  {formatPercent(fcfsWaterMetric.minHouseholdFulfilmentRatio)}
-                </div>
-              </div>
-              <ArrowRight className="w-4 h-4 text-teal-400 shrink-0" />
-              <div className="text-center px-3 py-2 rounded-lg bg-teal-500/20 border border-teal-400/50">
-                <div className="text-[10px] uppercase text-teal-200 font-semibold">
-                  AI Balanced Plan
-                </div>
-                <div className="font-mono-data text-lg font-extrabold text-teal-300">
-                  {formatPercent(balancedWaterMetric.minHouseholdFulfilmentRatio)}
-                </div>
-              </div>
-            </div>
+        {fcfsWater && balancedWater && (
+          <div className="flex items-center gap-2 text-xs font-mono-data shrink-0 pl-0 sm:pl-3 sm:border-l border-slate-200">
+            <span className="text-slate-500 font-sans">Fairness Lift:</span>
+            <span className="font-bold text-amber-700">
+              {formatPercent(fcfsWater.minHouseholdFulfilmentRatio)}
+            </span>
+            <span className="text-slate-400">→</span>
+            <span className="font-extrabold text-teal-700">
+              {formatPercent(balancedWater.minHouseholdFulfilmentRatio)}
+            </span>
           </div>
         )}
-      </section>
+      </div>
 
-      {/* Status Banner */}
-      {statusBanner && (
-        <motion.div
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className={`p-3.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
-            statusBanner.type === "success"
+      {/* Feedback Banner */}
+      {banner && (
+        <div
+          className={`px-4 py-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+            banner.type === "success"
               ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-              : statusBanner.type === "error"
+              : banner.type === "error"
                 ? "bg-rose-50 border-rose-200 text-rose-900"
                 : "bg-teal-50 border-teal-200 text-teal-900"
           }`}
         >
-          <span className="font-medium">{statusBanner.text}</span>
+          <span className="font-medium">{banner.text}</span>
           <div className="flex items-center gap-2">
-            {statusBanner.type === "error" && mode === "LIVE" && (
+            {banner.type === "error" && mode === "LIVE" && (
               <Button size="sm" variant="outline" onClick={() => setMode("DEMO")}>
-                Switch to Public Demo Mode
+                Use Demo Sandbox
               </Button>
             )}
-            {statusBanner.type === "success" && (
+            {banner.type === "success" && (
               <Link href="/packing">
                 <Button size="sm" variant="outline">
                   <PackageCheck className="w-3.5 h-3.5" />
-                  Go to Packing Station
+                  Open Packing Station
                 </Button>
               </Link>
             )}
           </div>
-        </motion.div>
+        </div>
       )}
 
-      {/* Strategy Selector + Live Metric Ribbon + Human Approval CTA */}
-      <div className="grid lg:grid-cols-12 gap-4 items-stretch">
-        <Card className="lg:col-span-7 p-4 flex flex-col justify-between gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Switch Strategy to Compare Live
-            </span>
-            <Badge variant="neutral" className="font-mono-data">
-              {activeSim.simulationId}
-            </Badge>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {STRATEGIES.map((sid) => {
-              const meta = STRATEGY_CATALOG[sid];
-              const isSelected = selectedStrategy === sid;
-              const isRecommended =
-                lastRecommendation?.recommendedStrategyId === sid;
-              return (
+      {/* =====================================================================
+          CLEAN 2-ZONE AI STUDIO: Left Tabbed Canvas | Right Live Agent Stream
+         ===================================================================== */}
+      <div className="grid xl:grid-cols-12 gap-5 items-start">
+        {/* LEFT ZONE (60%): Tabbed Interactive Canvas */}
+        <div className="xl:col-span-7 space-y-3 min-w-0">
+          {/* Canvas Toolbar: Tabs + Instant Before/After Morph Switch */}
+          <div className="bg-white rounded-xl border border-slate-200 p-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  { id: "graph", label: "Live Supply Graph" },
+                  { id: "compare", label: "Strategy Trade-Offs" },
+                  { id: "table", label: "Kit Breakdown" },
+                ] as const
+              ).map((tab) => (
                 <button
-                  key={sid}
-                  onClick={() => setSelectedStrategy(sid)}
-                  className={`px-3 py-2 rounded-lg text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
-                    isSelected
-                      ? "bg-[#0B192C] text-white border-[#0B192C] shadow-xs"
-                      : "bg-white text-slate-700 border-slate-200 hover:border-teal-400"
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    activeTab === tab.id
+                      ? "bg-[#071324] text-white"
+                      : "text-slate-600 hover:bg-slate-100"
                   }`}
                 >
-                  <span>{meta.name.split(" (")[0]}</span>
-                  {isRecommended && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-teal-500 text-white font-bold">
-                      AI Pick
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Instant Morph Toggle between Unbalanced FCFS and AI Balanced */}
+            <button
+              type="button"
+              onClick={() =>
+                setSelectedStrategy((s) =>
+                  s === "BALANCED_PROPORTIONAL" ? "FCFS" : "BALANCED_PROPORTIONAL"
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition-colors cursor-pointer"
+              title="Toggle graph between FCFS baseline and Balanced Proportional"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+              {selectedStrategy === "BALANCED_PROPORTIONAL"
+                ? "Showing: AI Balanced (Click for FCFS)"
+                : `Showing: ${selectedStrategy} (Click for AI Balanced)`}
+            </button>
+          </div>
+
+          {/* TAB 1: Live Supply-to-Household Graph + Active Constraint Guards */}
+          {activeTab === "graph" && (
+            <div className="space-y-3">
+              <AllocationFlowGraph snapshot={snapshot} simulation={activeSim} />
+
+              {/* Explicit Active AI Constraint Guards */}
+              <div className="bg-white rounded-xl border border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-slate-700 inline-flex items-center gap-1">
+                    <ShieldCheck className="w-4 h-4 text-teal-600" />
+                    Active Safety Guards:
+                  </span>
+                  {activeConstraintGuards.map((g, i) => (
+                    <Badge key={i} variant="amber" className="text-[11px]">
+                      {g.code}: {g.label}
+                    </Badge>
+                  ))}
+                  {activeConstraintGuards.length === 0 && (
+                    <span className="text-slate-500">
+                      All standard rules active
                     </span>
                   )}
-                </button>
-              );
-            })}
-          </div>
-          <div className="text-xs text-slate-600 flex items-start gap-2">
-            <Cpu className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
-            <span>
-              <strong>{STRATEGY_CATALOG[selectedStrategy].name}:</strong>{" "}
-              {STRATEGY_CATALOG[selectedStrategy].tradeoffDisclosure}
-            </span>
-          </div>
-        </Card>
-
-        <Card className="lg:col-span-5 p-4 flex flex-col justify-between gap-3">
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
-              <div className="text-[10px] font-semibold uppercase text-slate-500">
-                Lowest Family
-              </div>
-              <div className="font-mono-data text-lg sm:text-xl font-extrabold text-teal-700 mt-0.5">
-                {formatPercent(activeSim.summary.minProductHouseholdFulfilment)}
-              </div>
-              {waterMetric && fcfsWaterMetric && (
-                <div className="text-[10px] text-slate-500">
-                  FCFS:{" "}
-                  {formatPercent(fcfsWaterMetric.minHouseholdFulfilmentRatio)}
                 </div>
-              )}
-            </div>
-
-            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
-              <div className="text-[10px] font-semibold uppercase text-slate-500">
-                Complete Kits
-              </div>
-              <div className="font-mono-data text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">
-                {activeSim.summary.fullyCompletedKits} /{" "}
-                {activeSim.summary.totalHouseholds}
-              </div>
-              <div
-                className="text-[10px] text-slate-500"
-                suppressHydrationWarning
-              >
-                {activeSim.calculationDurationMs} ms
+                <span className="font-mono-data text-[11px] text-emerald-700 font-semibold">
+                  {activeSim.validation.valid
+                    ? "0 violations · 100% conserved"
+                    : "Validation error"}
+                </span>
               </div>
             </div>
+          )}
 
-            <div
-              className={`p-2.5 rounded-lg border ${
-                activeSim.validation.valid
-                  ? "bg-emerald-50 border-emerald-200"
-                  : "bg-rose-50 border-rose-200"
-              }`}
-            >
-              <div className="text-[10px] font-semibold uppercase text-slate-600">
-                Safety Audit
-              </div>
-              <div className="text-sm font-bold text-emerald-800 mt-1 flex items-center gap-1">
-                {activeSim.validation.valid ? (
-                  <>
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    SAFE
-                  </>
-                ) : (
-                  <>
-                    <AlertTriangle className="w-4 h-4 text-rose-600" />
-                    HOLD
-                  </>
-                )}
-              </div>
-              <div className="text-[10px] text-emerald-700">100% conserved</div>
+          {/* TAB 2: Side-by-Side Strategy Comparison */}
+          {activeTab === "compare" && (
+            <div className="grid sm:grid-cols-2 gap-3">
+              {STRATEGIES.map((sid) => {
+                const sim = allComparisons.find((s) => s.strategyId === sid)!;
+                const isSelected = selectedStrategy === sid;
+                const isAiPick =
+                  lastRecommendation?.recommendedStrategyId === sid;
+                return (
+                  <Card
+                    key={sid}
+                    onClick={() => setSelectedStrategy(sid)}
+                    className={`p-4 space-y-3 cursor-pointer transition-all ${
+                      isSelected
+                        ? "border-teal-500 ring-2 ring-teal-500/20"
+                        : "hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-sm text-slate-900">
+                          {STRATEGY_CATALOG[sid].name.split(" (")[0]}
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          {sid}
+                        </div>
+                      </div>
+                      {isAiPick ? (
+                        <Badge variant="teal">AI Pick</Badge>
+                      ) : isSelected ? (
+                        <Badge variant="navy">Selected</Badge>
+                      ) : null}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="p-2.5 rounded-lg bg-slate-50">
+                        <div className="text-[10px] uppercase text-slate-500 font-semibold">
+                          Lowest Family
+                        </div>
+                        <div className="font-mono-data text-lg font-extrabold text-teal-700">
+                          {formatPercent(
+                            sim.summary.minProductHouseholdFulfilment
+                          )}
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-slate-50">
+                        <div className="text-[10px] uppercase text-slate-500 font-semibold">
+                          Full Kits
+                        </div>
+                        <div className="font-mono-data text-lg font-extrabold text-slate-900">
+                          {sim.summary.fullyCompletedKits}/
+                          {sim.summary.totalHouseholds}
+                        </div>
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                      {sim.tradeoffDisclosure}
+                    </p>
+                  </Card>
+                );
+              })}
             </div>
-          </div>
+          )}
 
-          <Button
-            variant="primary"
-            size="md"
-            className="w-full"
-            onClick={handleApprovePlan}
-            disabled={
-              approving ||
-              !activeSim.validation.valid ||
-              !canApproveInLive ||
-              activeSim.allocations.every((a) => a.allocatedQuantity === 0)
-            }
-          >
-            <ShieldCheck className="w-4 h-4" />
-            {approving
-              ? "Locking Stock & Creating Packing Kits..."
-              : "Step 4: Coordinator Approve & Reserve Kits"}
-          </Button>
-        </Card>
-      </div>
-
-      {/* Main Split: Animated React Flow Workspace + Understandable Agentic Panel */}
-      <div className="grid xl:grid-cols-12 gap-5 items-start">
-        {/* Interactive Resource-to-Household Graph */}
-        <div className="xl:col-span-7 space-y-4 min-w-0">
-          <AllocationFlowGraph snapshot={snapshot} simulation={activeSim} />
-
-          {/* Exact Per-Household Breakdown Table */}
-          <Card className="overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-slate-900">
-                Personalized Kit Breakdown ({activeSim.strategyId})
-              </h2>
-              <Link
-                href="/strategy-lab"
-                className="text-xs font-semibold text-teal-700 hover:underline"
-              >
-                Open What-If Strategy Lab →
-              </Link>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
-                  <tr>
-                    <th className="text-left px-4 py-2.5">Family</th>
-                    <th className="text-left px-3 py-2.5">Item</th>
-                    <th className="text-right px-3 py-2.5">Requested</th>
-                    <th className="text-right px-3 py-2.5">Allocated</th>
-                    <th className="text-right px-4 py-2.5">Coverage</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {activeSim.allocations.map((row) => (
-                    <tr key={row.requestLineId} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-2 font-mono-data font-bold text-slate-900">
-                        {row.householdCode}
-                      </td>
-                      <td className="px-3 py-2 text-slate-700">
-                        {row.productName.split(" (")[0]}
-                        {row.blockedByConstraint && (
-                          <div className="text-[10px] text-rose-600 font-semibold">
-                            {row.blockedByConstraint}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono-data text-slate-600">
-                        {formatBaseQuantity(
-                          row.outstandingDemand,
-                          row.packageQuantity,
-                          row.baseUnit,
-                          row.distributionUnit
-                        )}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono-data font-bold text-teal-700">
-                        {formatBaseQuantity(
-                          row.allocatedQuantity,
-                          row.packageQuantity,
-                          row.baseUnit,
-                          row.distributionUnit
-                        )}
-                      </td>
-                      <td className="px-4 py-2 text-right font-mono-data font-bold">
-                        <span
-                          className={
-                            row.fulfilmentRatio >= 0.999
-                              ? "text-emerald-700"
-                              : row.fulfilmentRatio >= 0.6
-                                ? "text-teal-700"
-                                : "text-amber-700"
-                          }
-                        >
-                          {formatPercent(row.fulfilmentRatio)}
-                        </span>
-                      </td>
+          {/* TAB 3: Clean Household Kit Breakdown Table */}
+          {activeTab === "table" && (
+            <Card className="overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                      <th className="text-left px-4 py-2.5">Family</th>
+                      <th className="text-left px-3 py-2.5">Item</th>
+                      <th className="text-right px-3 py-2.5">Requested</th>
+                      <th className="text-right px-3 py-2.5">Allocated</th>
+                      <th className="text-right px-4 py-2.5">Coverage</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {activeSim.allocations.map((row) => (
+                      <tr key={row.requestLineId} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-2.5 font-mono-data font-bold text-slate-900">
+                          {row.householdCode}
+                        </td>
+                        <td className="px-3 py-2.5 text-slate-700">
+                          {row.productName.split(" (")[0]}
+                          {row.blockedByConstraint && (
+                            <div className="text-[10px] text-rose-600 font-semibold">
+                              {row.blockedByConstraint}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono-data text-slate-600">
+                          {formatBaseQuantity(
+                            row.outstandingDemand,
+                            row.packageQuantity,
+                            row.baseUnit,
+                            row.distributionUnit
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono-data font-bold text-teal-700">
+                          {formatBaseQuantity(
+                            row.allocatedQuantity,
+                            row.packageQuantity,
+                            row.baseUnit,
+                            row.distributionUnit
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono-data font-bold">
+                          <span
+                            className={
+                              row.fulfilmentRatio >= 0.999
+                                ? "text-emerald-700"
+                                : row.fulfilmentRatio >= 0.6
+                                  ? "text-teal-700"
+                                  : "text-amber-700"
+                            }
+                          >
+                            {formatPercent(row.fulfilmentRatio)}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
         </div>
 
-        {/* Right Panel: Understandable Gemini Explanation & Live Tool Action Log */}
+        {/* RIGHT ZONE (40%): LIVE AGENT ACTIVITY STREAM & DECISION TRACE */}
         <div className="xl:col-span-5 space-y-4 min-w-0">
-          <Card className="p-5 space-y-4 border-teal-200/90">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-bold text-slate-900 flex items-center gap-2 text-sm">
-                <Bot className="w-4 h-4 text-teal-600" />
-                Why Gemini Recommends This Plan
-              </h2>
-              {lastRecommendation && (
-                <Badge
-                  variant={
-                    lastRecommendation.mode === "LIVE_GEMINI"
-                      ? "emerald"
-                      : "amber"
-                  }
-                >
-                  {lastRecommendation.mode === "LIVE_GEMINI"
-                    ? `LIVE GEMINI (${lastRecommendation.modelId})`
-                    : "DEMO TOOL LOOP"}
-                </Badge>
-              )}
-            </div>
-
-            {!lastRecommendation ? (
-              <div className="p-5 rounded-xl bg-teal-50/50 border border-dashed border-teal-300 text-xs text-slate-700 space-y-3 text-center">
-                <p className="leading-relaxed">
-                  Click the glowing{" "}
-                  <strong>
-                    {mode === "LIVE"
-                      ? "Ask Live Gemini Agent to Plan"
-                      : "Run Agentic AI Tool Loop"}
-                  </strong>{" "}
-                  button above to watch the agent inspect supplies, compare all
-                  4 math strategies, verify zero broken constraints, and explain
-                  its recommendation step by step.
-                </p>
-                <Button size="sm" variant="navy" onClick={handleRunAgent}>
-                  <Play className="w-3.5 h-3.5 text-teal-300" />
-                  Start Agentic Planning Now
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-3 text-xs">
-                <div className="p-3.5 rounded-xl bg-[#0B192C] text-white space-y-1">
-                  <div className="text-[10px] font-mono-data uppercase text-teal-300">
-                    Executed by {lastRecommendation.modelId} ·{" "}
-                    {lastRecommendation.totalDurationMs} ms ·{" "}
-                    {lastRecommendation.toolEvents.length} real tool calls
+          <Card className="overflow-hidden border-slate-200/90 shadow-sm">
+            {/* Dark Live Agent Header */}
+            <div className="bg-[#071324] text-white px-4 py-3.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    runningAgent
+                      ? "bg-teal-400 animate-ping"
+                      : lastRecommendation
+                        ? "bg-emerald-400"
+                        : "bg-slate-500"
+                  }`}
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold flex items-center gap-1.5">
+                    <Bot className="w-3.5 h-3.5 text-teal-300" />
+                    Live Agent Execution &amp; Findings
                   </div>
-                  <div className="text-sm font-bold leading-snug">
-                    {lastRecommendation.headline}
+                  <div className="text-[11px] text-slate-400 truncate">
+                    {liveStatusLine ||
+                      "Ready to inspect stock, compare fairness & audit rules"}
                   </div>
                 </div>
-
-                <p className="text-slate-700 leading-relaxed text-[13px]">
-                  {lastRecommendation.rationale}
-                </p>
-
-                <div className="space-y-1.5">
-                  <div className="font-bold text-slate-800 uppercase text-[10px] tracking-wider">
-                    Verified Numbers Checked by Tools
-                  </div>
-                  <ul className="space-y-1">
-                    {lastRecommendation.verifiedMetricsCited.map((m, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-start gap-1.5 text-slate-700"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 shrink-0 mt-0.5" />
-                        <span>{m}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {lastRecommendation.unresolvedQuestions.length > 0 && (
-                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 space-y-1">
-                    <div className="font-bold text-[10px] uppercase">
-                      Question for Human Coordinator
-                    </div>
-                    {lastRecommendation.unresolvedQuestions.map((q, idx) => (
-                      <div key={idx}>• {q}</div>
-                    ))}
-                  </div>
-                )}
               </div>
-            )}
-          </Card>
 
-          {/* Human-Readable + Technical-Inspectable Agent Action Feed */}
-          <Card className="p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-bold text-slate-900 flex items-center gap-2 text-sm">
-                <Terminal className="w-4 h-4 text-teal-600" />
-                Live Agent Actions ({lastRecommendation?.toolEvents.length ?? 0})
-              </h2>
               <button
                 type="button"
-                onClick={() => setShowTechnicalTools((v) => !v)}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-teal-700 px-2 py-1 rounded-md bg-slate-100 cursor-pointer"
+                onClick={() => setShowRawTools((v) => !v)}
+                className="text-[10px] font-semibold px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 inline-flex items-center gap-1 cursor-pointer shrink-0"
               >
-                <Code2 className="w-3.5 h-3.5" />
-                {showTechnicalTools ? "Plain English View" : "Inspect Raw Tool Calls"}
+                <Code2 className="w-3 h-3" />
+                {showRawTools ? "Plain" : "Raw API"}
               </button>
             </div>
 
-            {!lastRecommendation || lastRecommendation.toolEvents.length === 0 ? (
-              <p className="text-xs text-slate-500">
-                Every real tool the Gemini agent executes appears here in plain
-                English — never fabricated logs or hidden reasoning.
-              </p>
-            ) : (
-              <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
-                {lastRecommendation.toolEvents.map((ev, idx) => {
-                  const human = HUMAN_TOOL_LABELS[ev.toolName];
-                  return (
-                    <div
-                      key={idx}
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-200/90 text-xs space-y-1"
+            {/* Live Stream Body */}
+            <div className="p-4 space-y-3 max-h-[380px] overflow-y-auto bg-slate-50/50">
+              {feedItems.length === 0 ? (
+                <div className="py-10 px-4 text-center space-y-3">
+                  <div className="w-11 h-11 rounded-2xl bg-[#071324] mx-auto flex items-center justify-center shadow-sm">
+                    <GeminiSpark size={22} />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-sm font-bold text-slate-900">
+                      See How the AI Agent Reasons Step-by-Step
+                    </div>
+                    <p className="text-xs text-slate-600 max-w-xs mx-auto leading-relaxed">
+                      Every step is a real read-only tool call: inspecting live
+                      stock, checking family cooking/infant constraints, testing
+                      strategies, and proving zero errors.
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="navy"
+                    onClick={handleRunAgent}
+                    disabled={runningAgent}
+                  >
+                    <Play className="w-3.5 h-3.5 text-teal-300" />
+                    Start Live Agent Stream
+                  </Button>
+                </div>
+              ) : (
+                <AnimatePresence initial={false}>
+                  {feedItems.map((item, index) => (
+                    <motion.div
+                      key={item.id}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className={`p-3 rounded-xl border text-xs space-y-1.5 bg-white ${
+                        item.status === "RUNNING"
+                          ? "border-teal-400 ring-2 ring-teal-400/20"
+                          : "border-slate-200"
+                      }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-[#0B192C]">
-                          {showTechnicalTools
-                            ? `Round ${ev.round} · ${ev.toolName}()`
-                            : `${idx + 1}. ${human?.title ?? ev.toolName}`}
-                        </span>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="font-mono-data text-[10px] text-slate-500">
-                            {ev.durationMs}ms
+                        <div className="flex items-center gap-2 min-w-0">
+                          {item.status === "RUNNING" ? (
+                            <Loader2 className="w-3.5 h-3.5 text-teal-600 animate-spin shrink-0" />
+                          ) : item.status === "SUCCESS" ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          ) : (
+                            <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                          )}
+                          <span className="font-bold text-slate-900 truncate">
+                            {showRawTools
+                              ? `R${item.round} · ${item.toolName}()`
+                              : `${index + 1}. ${item.title}`}
                           </span>
-                          <Badge
-                            variant={ev.status === "SUCCESS" ? "emerald" : "red"}
-                            className="text-[10px] py-0 px-1.5"
-                          >
-                            {ev.status}
-                          </Badge>
                         </div>
+                        {item.durationMs !== undefined && (
+                          <span className="font-mono-data text-[10px] text-slate-400 shrink-0">
+                            {item.durationMs}ms
+                          </span>
+                        )}
                       </div>
-                      <div className="text-[11px] text-slate-600">
-                        {ev.resultSummary}
-                      </div>
-                      {showTechnicalTools && (
-                        <div className="text-[10px] font-mono-data text-slate-500 bg-white px-2 py-1 rounded border border-slate-200 overflow-x-auto">
-                          args: {JSON.stringify(ev.args)}
+
+                      {/* Concrete Real Findings Discovered by the Agent */}
+                      {item.findings.length > 0 && (
+                        <ul className="pl-5 space-y-0.5 text-[11px] text-slate-600 list-disc">
+                          {item.findings.map((f, fIdx) => (
+                            <li key={fIdx}>{f}</li>
+                          ))}
+                        </ul>
+                      )}
+
+                      {showRawTools && (
+                        <div className="font-mono-data text-[10px] text-slate-500 bg-slate-50 px-2 py-1 rounded border border-slate-200 overflow-x-auto">
+                          args: {JSON.stringify(item.args)}
                         </div>
                       )}
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              )}
+            </div>
+
+            {/* Final Agent Decision & Human Approval Footer */}
+            <div className="p-4 border-t border-slate-200 bg-white space-y-3">
+              {lastRecommendation ? (
+                <div className="space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
+                      Agent Decision &amp; Trade-Off
+                    </span>
+                    <Badge
+                      variant={
+                        lastRecommendation.mode === "LIVE_GEMINI"
+                          ? "emerald"
+                          : "amber"
+                      }
+                    >
+                      {lastRecommendation.mode === "LIVE_GEMINI"
+                        ? lastRecommendation.modelId
+                        : "Demo Tool Loop"}
+                    </Badge>
+                  </div>
+                  <div className="font-bold text-sm text-slate-900 leading-snug">
+                    {lastRecommendation.headline}
+                  </div>
+                  <p className="text-slate-600 leading-relaxed">
+                    {lastRecommendation.rationale}
+                  </p>
+                  {lastRecommendation.unresolvedQuestions.length > 0 && (
+                    <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px]">
+                      <strong>Needs Human Decision:</strong>{" "}
+                      {lastRecommendation.unresolvedQuestions[0]}
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                  )}
+                </div>
+              ) : (
+                <div className="text-xs text-slate-500 flex items-center gap-2">
+                  <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>
+                    Agent has read-only tools — stock is only reserved when a
+                    human Coordinator approves below.
+                  </span>
+                </div>
+              )}
+
+              <Button
+                variant="primary"
+                size="lg"
+                className="w-full"
+                onClick={handleApprovePlan}
+                disabled={
+                  approving ||
+                  !activeSim.validation.valid ||
+                  !canApproveInLive ||
+                  activeSim.allocations.every((a) => a.allocatedQuantity === 0)
+                }
+              >
+                <ShieldCheck className="w-4 h-4" />
+                {approving
+                  ? "Locking Stock & Creating Kits..."
+                  : `Approve ${STRATEGY_CATALOG[selectedStrategy].name.split(" (")[0]} & Reserve Kits`}
+              </Button>
+            </div>
           </Card>
         </div>
       </div>
