@@ -153,9 +153,9 @@ npm run dev
 - [docs/TEST_REPORT.md](./docs/TEST_REPORT.md) — Verified unit, concurrency, RLS, benchmark & build evidence
 - [docs/DEPLOYMENT_REPORT.md](./docs/DEPLOYMENT_REPORT.md) — Live Supabase & Vercel Hobby deployment verification
 - [docs/DEMO_SCRIPT.md](./docs/DEMO_SCRIPT.md) — 3-minute demonstration walkthrough
-- [SUBMISSION.md](./SUBMISSION.md) — Character-limit-validated official DevFest submission responses
+- [SUBMISSION.md](./SUBMISSION.md) — Character-limit-validated official DevFest submission responses 
 
 ---
 
 ## Responsible AI Notice
-ReliefKit AI is a hackathon prototype using synthetic, anonymized data (`HH-A`, `HH-B`, `HH-C`). Do not send real beneficiary personally identifiable information to free-tier AI APIs. Real-world humanitarian deployment requires formal governance, privacy review, and zero-data-retention AI agreements. 
+ReliefKit AI is a hackathon prototype using synthetic, anonymized data (`HH-A`, `HH-B`, `HH-C`). Do not send real beneficiary personally identifiable information to free-tier AI APIs. Real-world humanitarian deployment requires formal governance, privacy review, and zero-data-retention AI agreements.
