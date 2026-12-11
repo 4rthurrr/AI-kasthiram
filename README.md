@@ -158,4 +158,4 @@ npm run dev
 ---
 
 ## Responsible AI Notice
-ReliefKit AI is a hackathon prototype using synthetic, anonymized data (`HH-A`, `HH-B`, `HH-C`). Do not send real beneficiary personally identifiable information to free-tier AI APIs. Real-world humanitarian deployment requires formal governance, privacy review, and zero-data-retention AI agreements.  
+ReliefKit AI is a hackathon prototype using synthetic, anonymized data (`HH-A`, `HH-B`, `HH-C`). Do not send real beneficiary personally identifiable information to free-tier AI APIs. Real-world humanitarian deployment requires formal governance, privacy review, and zero-data-retention AI agreements.
